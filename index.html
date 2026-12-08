@@ -221,11 +221,15 @@ dialog input[type=checkbox]{width:20px;height:20px;min-height:0}
 .logTime{font-variant-numeric:tabular-nums;font-weight:600}.logKind{font-size:12px;color:#5b6d6a}.logText{min-width:0;overflow-wrap:anywhere}
 .logText details{margin-top:4px}.logText summary{cursor:pointer;color:#2f8571;font-size:13px}.logText ul{margin:4px 0 0;padding-left:18px;font-size:13px}
 .logEmpty{color:#5b6d6a}
+#reqBox{border:1px solid #e6b3bd;border-radius:12px;padding:8px 12px;margin:10px 0;background:#fff6f7}#reqBox h3,#mine h3{margin:6px 0}
+.reqList{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}.reqList li{padding:8px 10px;border:1px solid #d6e0dd;border-radius:8px;background:#fff}
+.reqBtns{display:inline-flex;gap:6px;margin-left:6px;flex-wrap:wrap}.reqForm{display:grid;gap:6px;max-width:420px}
+.st-cho{color:#b07a26;font-weight:600}.st-duyet{color:#2f8571;font-weight:600}.st-tuchoi{color:#a3344c;font-weight:600}
 .cands{margin:12px 0 4px;padding:10px;border:1px solid #d6e0dd;border-radius:10px;background:#f6faf9}.cands>p{margin:0 0 6px}
 .cands ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}.cand{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;background:#fff;border:1px solid #d6e0dd;border-left:4px solid #7d8a87}
 .cand.k-full{border-left-color:#2f8571}.cand.k-part{border-left-color:#b07a26}.cand.k-off{border-left-color:#a3344c}.cand.k-no{opacity:.7}.cand.picked{outline:2px solid #2f8571}.cand small{color:#5b6d6a}.candBtn{flex:none;min-width:64px}
 @media(max-width:700px){.logItem{grid-template-columns:44px 1fr;font-size:13px}.logKind{grid-column:2}.logText{grid-column:1/-1}}
-</style><header class="top"><div class="brand"><b>TASTING</b><span id="topWeek"></span></div><small id="sync"></small></header><div id="msgBar"><span id="msg" role="status"></span></div><main><h1 data-t="xep">Xếp ca tự động</h1><div id="period" data-t="xep"></div><details id="weekPanel" class="noPrint" data-t="xep" open><summary>Chọn tuần xếp lịch</summary><div id="calendar"></div></details><details id="team" data-t="xep"><summary>Đội ngũ, ngày OFF và ca cứng</summary><div id="people"></div></details><details id="staffing" data-t="xep"><summary>Nhu cầu theo ca</summary><div id="demand"></div></details><div class="bar runBar" data-t="xep"><button class="primary" id="generate"></button><button id="helper"></button><button id="publishBtn" hidden onclick="publishSchedule()">Công bố lịch cho nhân viên</button></div><h2 id="resultPeriod" data-t="lich nv them"></h2><div id="mine" data-t="lich nv" hidden></div><div class="cards" id="metrics" data-t="them"></div><div class="bar noPrint" data-t="them"><button onclick="exportWeekForm()">Xuất lịch tuần (ảnh / CSV)</button><button onclick="exportPayroll()">Xuất chấm công và bảng lương (.xlsx)</button></div><nav id="nav" data-t="them"></nav><section data-t="lich nv them"><div class="scroll" id="board"></div></section><details data-t="them"><summary>Kiểm tra lịch và giờ cần duyệt</summary><div id="issues"></div></details><details data-t="them"><summary>Cấu hình lịch và chính sách</summary><div id="settings"></div></details><details data-t="them"><summary>Xuất lịch và sao lưu</summary><div class="bar"><button onclick="exportWeekForm()">Xuất lịch tuần (ảnh / CSV)</button><button onclick="csv()">Xuất CSV</button><button id="printBtn" onclick="print()">In / Lưu PDF</button><button onclick="download('tasting.json',JSON.stringify(S,null,2),'application/json')">Sao lưu JSON</button><label class="fileBtn">Khôi phục JSON<input type="file" accept=".json,application/json" onchange="restore(this)"></label><button onclick="resetSample()">Đặt lại tuần mẫu</button></div><small id="moveHint">Chuyển lịch sang máy khác (máy tính ↔ điện thoại): bấm “Sao lưu JSON”, gửi tệp sang máy kia, mở trang ở đó, vào mục này và chọn “Khôi phục JSON”.</small></details></main><nav id="mnav" aria-label="Chuyển mục"></nav><dialog id="dlg"><div id="form"></div><button onclick="dlg.close()">Đóng</button></dialog><dialog id="offAsk" role="alertdialog" aria-labelledby="offAskTitle" aria-describedby="offAskText"><form method="dialog"><h2 id="offAskTitle" class="off"></h2><p id="offAskText"></p><p class="bar" id="offAskBtns"></p></form></dialog><script>
+</style><header class="top"><div class="brand"><b>TASTING</b><span id="topWeek"></span></div><small id="sync"></small></header><div id="msgBar"><span id="msg" role="status"></span></div><main><h1 data-t="xep">Xếp ca tự động</h1><div id="period" data-t="xep"></div><details id="weekPanel" class="noPrint" data-t="xep" open><summary>Chọn tuần xếp lịch</summary><div id="calendar"></div></details><details id="team" data-t="xep"><summary>Đội ngũ, ngày OFF và ca cứng</summary><div id="people"></div></details><details id="staffing" data-t="xep"><summary>Nhu cầu theo ca</summary><div id="demand"></div></details><div class="bar runBar" data-t="xep"><button class="primary" id="generate"></button><button id="helper"></button><button id="publishBtn" hidden onclick="publishSchedule()">Công bố lịch cho nhân viên</button></div><h2 id="resultPeriod" data-t="lich nv them"></h2><div id="reqBox" data-t="lich nv them" hidden></div><div id="mine" data-t="lich nv" hidden></div><div class="cards" id="metrics" data-t="them"></div><div class="bar noPrint" data-t="them"><button onclick="exportWeekForm()">Xuất lịch tuần (ảnh / CSV)</button><button onclick="exportPayroll()">Xuất chấm công và bảng lương (.xlsx)</button></div><nav id="nav" data-t="them"></nav><section data-t="lich nv them"><div class="scroll" id="board"></div></section><details data-t="them"><summary>Kiểm tra lịch và giờ cần duyệt</summary><div id="issues"></div></details><details data-t="them"><summary>Cấu hình lịch và chính sách</summary><div id="settings"></div></details><details data-t="them"><summary>Xuất lịch và sao lưu</summary><div class="bar"><button onclick="exportWeekForm()">Xuất lịch tuần (ảnh / CSV)</button><button onclick="csv()">Xuất CSV</button><button id="printBtn" onclick="print()">In / Lưu PDF</button><button onclick="download('tasting.json',JSON.stringify(S,null,2),'application/json')">Sao lưu JSON</button><label class="fileBtn">Khôi phục JSON<input type="file" accept=".json,application/json" onchange="restore(this)"></label><button onclick="resetSample()">Đặt lại tuần mẫu</button></div><small id="moveHint">Chuyển lịch sang máy khác (máy tính ↔ điện thoại): bấm “Sao lưu JSON”, gửi tệp sang máy kia, mở trang ở đó, vào mục này và chọn “Khôi phục JSON”.</small></details></main><nav id="mnav" aria-label="Chuyển mục"></nav><dialog id="dlg"><div id="form"></div><button onclick="dlg.close()">Đóng</button></dialog><dialog id="offAsk" role="alertdialog" aria-labelledby="offAskTitle" aria-describedby="offAskText"><form method="dialog"><h2 id="offAskTitle" class="off"></h2><p id="offAskText"></p><p class="bar" id="offAskBtns"></p></form></dialog><script>
 'use strict';
 const $=id=>document.getElementById(id); let roles=['Bếp','Pha chế']; const key='tasting.offline.v5', esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), fmt=n=>String(Math.floor(n/60)%24).padStart(2,'0')+':'+String(n%60).padStart(2,'0'), tm=s=>Number(s.slice(0,2))*60+Number(s.slice(3)), base=d=>Date.parse(d+'T00:00:00Z')/60000, date=n=>new Date(n*60000).toISOString().slice(0,10), shift=(d,n)=>date(base(d)+1440*n), uid=()=>Math.random().toString(36).slice(2), range=(a,b)=>fmt(a)+'–'+fmt(b)+(b>=1440?' (+1)':''), day=d=>['CN','T2','T3','T4','T5','T6','T7'][new Date(d+'T12:00Z').getUTCDay()]+' '+d.slice(8)+'/'+d.slice(5,7);
 function sample(){let dates=Array.from({length:6},(_,i)=>shift('2026-12-08',i)),p=['Huy','Thảo','Tâm','Tuấn','Thái','Hỗ trợ'].map((n,i)=>({id:'p'+i,n,r:[1,1,0,0,0,1][i],dual:[2,4].includes(i),a:[600,960,600,600,1080,600][i],b:[1560,1380,1560,1080,1560,840][i],fixed:i===1,off:[[dates[5]],[dates[2]],[],[dates[0]],[dates[4]],[]][i],only:i===5?dates[5]:'',active:i!==5,cap:0,week:0,segments:2})),jobs=[];let rows=[[2,4,0,1,1,0],[3,4,2,1,1,2],[3,4,0,0,2,2],[3,4,0,1,1,2],[3,2,0,1,1,0],[3,4,2,1,1,2]];rows.forEach((row,i)=>row.forEach((who,j)=>{let a=[600,1080,i===5?840:600,960,1080,1380][j],b=[1080,1560,960,1080,1380,1560][j],r=+(j>=2),prev=jobs.at(-1);if(prev&&prev.d===dates[i]&&prev.p==='p'+who&&prev.r===r&&prev.b===a)prev.b=b;else jobs.push({id:uid(),d:dates[i],p:'p'+who,r,a,b,lock:false})}));return {version:3,from:dates[0],to:dates[5],days:[0,1,2,3,4,5,6],a:600,b:1560,cov:[1,1],target:8,cap:0,week:0,maxDays:7,step:30,priority:'Giảm tăng ca',p,jobs}}
@@ -441,9 +445,9 @@ function queueSolve(){
 function startSolve(){
  let snapshot=JSON.stringify(S),apply=jobs=>{
   if(JSON.stringify(S)!==snapshot){queueSolve();return}
-  S.jobs=jobs;logCause='tu';render();$('msg').textContent=storageWarning||note||'Đã tự xếp theo dữ liệu hiện tại.';note=''
+  S.jobs=jobs;logCause='tu';render();$('msg').textContent=storageWarning||note||'Đã tự xếp theo dữ liệu hiện tại.';note='';checkOffWatch()
  };
- let fallback=()=>{solve();logCause='tu';render();$('msg').textContent=storageWarning||note||'Đã tự xếp theo dữ liệu hiện tại.';note=''};
+ let fallback=()=>{solve();logCause='tu';render();$('msg').textContent=storageWarning||note||'Đã tự xếp theo dữ liệu hiện tại.';note='';checkOffWatch()};
  try{
   let core=[...document.scripts].find(s=>s.textContent.includes('function solve()')).textContent.split('const input=')[0];
   let blob=new Blob([core,'\nonmessage=e=>{S=e.data;roles=S.roles;solve();postMessage(S.jobs)}'],{type:'text/javascript'});
@@ -510,7 +514,7 @@ function exportLog(){let rows=[['Thời gian','Loại','Nội dung','Chi tiết'
 function clearLog(){sure('Xóa toàn bộ nhật ký xử lý? Lịch và dữ liệu khác giữ nguyên.','Xóa nhật ký').then(ok=>{if(ok){let n=(S.log||[]).length;S.log=[];addLog('he','Đã xóa '+n+' mục nhật ký cũ');render()}})}
 function queueAfterHelper(){let fn=$('helper').onclick;$('helper').onclick=()=>{fn();queueSolve()};$('generate').onclick=scheduleWeek}
 
-function render(){if(!staff)track();if(migratedOff&&!staff){migratedOff=0;setTimeout(queueSolve,0)}if(staff&&view>1)view=0;if(mtab!=='xep'||staff)mtab=view===0?'lich':view===1?'nv':'them';drawWeeks();showDemand();try{if(!staff)localStorage.setItem(key,JSON.stringify(S))}catch{if(!cloud.ready)storageWarning='Trình duyệt không lưu được dữ liệu. Hãy sao lưu JSON.'}saveCloud();let z=inspect(S.jobs),ds=dates(),offList=z.inside.filter(j=>j.offOk&&offKind(j)).sort((x,y)=>x.d.localeCompare(y.d)||x.a-y.a);if(!ds.includes(focus))focus=ds[0]||'';$('period').textContent=(S.from===monday(S.from)&&S.to===shift(S.from,6)?weekLabel(S.weekMonth&&monthWeeks(S.weekMonth).includes(S.from)?S.weekMonth:S.from.slice(0,7),S.from)+' · ':'')+day(S.from)+' – '+day(S.to)+'/'+S.to.slice(0,4)+' · '+ds.length+' ngày kinh doanh';$('metrics').innerHTML=[[z.need-z.missing+' / '+z.need,'Giờ phủ vị trí / nhu cầu'],[z.missing+' giờ','Thiếu người'],[z.warnings.filter(x=>x.includes('cần duyệt')).length,'Ngày công cần duyệt'],[offList.length,'<a href="#" onclick="view=5;render();return false">Ca xếp dù OFF</a>']].map(([v,n])=>'<div><strong>'+v+'</strong>'+n+'</div>').join('');$('msg').textContent=staff?note:storageWarning;$('helper').hidden=!S.p.some(p=>p.id==='p5');$('helper').textContent=S.p.find(p=>p.id==='p5')?.active?'Hủy xác nhận hỗ trợ':'Xác nhận hỗ trợ Chủ nhật';showMine(z,ds);drawShell();$('nav').innerHTML=['Lịch theo tuần','Theo nhân viên','Timeline ngày','Thống kê','Chấm công & lương tháng','⚠ Ca xếp dù OFF ('+offList.length+')','Nhật ký ('+(S.log||[]).length+')'].slice(0,staff?2:7).map((n,i)=>'<button aria-pressed="'+(i===view)+'" onclick="view='+i+';render()">'+n+'</button>').join('');
+function render(){if(!staff)track();if(migratedOff&&!staff){migratedOff=0;setTimeout(queueSolve,0)}if(staff&&view>1)view=0;if(mtab!=='xep'||staff)mtab=view===0?'lich':view===1?'nv':'them';drawWeeks();showDemand();try{if(!staff)localStorage.setItem(key,JSON.stringify(S))}catch{if(!cloud.ready)storageWarning='Trình duyệt không lưu được dữ liệu. Hãy sao lưu JSON.'}saveCloud();let z=inspect(S.jobs),ds=dates(),offList=z.inside.filter(j=>j.offOk&&offKind(j)).sort((x,y)=>x.d.localeCompare(y.d)||x.a-y.a);if(!ds.includes(focus))focus=ds[0]||'';$('period').textContent=(S.from===monday(S.from)&&S.to===shift(S.from,6)?weekLabel(S.weekMonth&&monthWeeks(S.weekMonth).includes(S.from)?S.weekMonth:S.from.slice(0,7),S.from)+' · ':'')+day(S.from)+' – '+day(S.to)+'/'+S.to.slice(0,4)+' · '+ds.length+' ngày kinh doanh';$('metrics').innerHTML=[[z.need-z.missing+' / '+z.need,'Giờ phủ vị trí / nhu cầu'],[z.missing+' giờ','Thiếu người'],[z.warnings.filter(x=>x.includes('cần duyệt')).length,'Ngày công cần duyệt'],[offList.length,'<a href="#" onclick="view=5;render();return false">Ca xếp dù OFF</a>']].map(([v,n])=>'<div><strong>'+v+'</strong>'+n+'</div>').join('');$('msg').textContent=staff?note:storageWarning;$('helper').hidden=!S.p.some(p=>p.id==='p5');$('helper').textContent=S.p.find(p=>p.id==='p5')?.active?'Hủy xác nhận hỗ trợ':'Xác nhận hỗ trợ Chủ nhật';showMine(z,ds);{let rb=$('reqBox'),h=staff?'':reqBoxHtml();rb.hidden=!h;if(h)rb.innerHTML=h}drawShell();$('nav').innerHTML=['Lịch theo tuần','Theo nhân viên','Timeline ngày','Thống kê','Chấm công & lương tháng','⚠ Ca xếp dù OFF ('+offList.length+')','Nhật ký ('+(S.log||[]).length+')'].slice(0,staff?2:7).map((n,i)=>'<button aria-pressed="'+(i===view)+'" onclick="view='+i+';render()">'+n+'</button>').join('');
 let chip=j=>btn("edit('"+j.id+"')",(j.lock?'🔒 ':j.manual?'✎ ':'')+(j.offOk?'⚠ OFF · ':'')+nameOf(j.p)+(j.r===combinedRole?' · Bếp/Pha chế':'')+'<small>'+range(j.a,j.b)+'</small>',z.valid.has(j)?(j.r?'p':'k'):'bad'),gap=g=>btn("addGap('"+g.d+"',"+[g.r,g.a,g.b].join(',')+")",'THIẾU '+g.n+' NGƯỜI<small>'+range(g.a,g.b)+'</small>','bad'),jobs=(d,r)=>z.inside.filter(j=>j.d===d&&covers(j,r)).sort((a,b)=>a.a-b.a),rows=[];
 if(view===0){
  let active=S.shifts.filter(t=>ds.some(d=>t.days.includes(weekday(d))));
@@ -602,11 +606,23 @@ function candHtml(d,r,a,b){
 // Lý do không nhận được, nói rõ giờ làm và ca đang vướng.
 function why(c,d,a,b){return c.v.map(x=>x==='Ngoài khung giờ'?'Chỉ làm '+range(c.p.a,c.p.b):x==='Sai ca cố định'?'Ca cứng '+range(c.p.a,c.p.b):x==='Trùng giờ'?'Đang có ca '+S.jobs.filter(j=>j.p===c.p.id&&base(j.d)+j.a<base(d)+b&&base(d)+a<base(j.d)+j.b).map(j=>roleLabel(j.r)+' '+range(j.a,j.b)).join(', '):x).filter((x,i,all)=>all.indexOf(x)===i).join(' · ')}
 function pickCand(pid,a,b,el){$('ep').value=pid;$('ea').value=fmt(a);$('eb').value=fmt(b);document.querySelectorAll('.cand').forEach(x=>x.classList.remove('picked'));el?.closest('.cand')?.classList.add('picked')}
+// Sau khi đăng ký OFF và xếp lại: nếu ngày đó còn khung thiếu người thì báo ngay.
+let offWatch=null;
+const dayMissing=d=>inspect(S.jobs).gaps.filter(g=>g.d===d).reduce((s,g)=>s+(g.b-g.a)*g.n/60,0);
+function watchOff(p,d,late){if(dates().includes(d))offWatch={n:p.n,d,late,before:dayMissing(d)}}
+function checkOffWatch(){
+ let w=offWatch;if(!w)return;offWatch=null;
+ let gaps=inspect(S.jobs).gaps.filter(g=>g.d===w.d),now=gaps.reduce((s,g)=>s+(g.b-g.a)*g.n/60,0);
+ if(!gaps.length||now<=w.before)return;
+ let lines=gaps.map(g=>{let c=gapCandidates(g.d,g.r,g.a,g.b),free=c.filter(x=>x.kind==='full'||x.kind==='part'),off=c.filter(x=>x.kind==='off');return '• '+roles[g.r]+' '+range(g.a,g.b)+' thiếu '+g.n+' người: '+(free.length?'có thể nhờ '+free.map(x=>x.p.n).join(', '):'không ai còn trống'+(off.length?' (chỉ còn '+off.map(x=>x.p.n).join(', ')+' đang OFF)':''))});
+ addLog('he','Cảnh báo: '+w.n+' OFF '+day(w.d)+' làm thiếu '+now+' giờ',lines.map(x=>x.slice(2)));render();
+ say(w.n+' '+(w.late?'OFF ca gãy':'OFF')+' '+day(w.d)+' làm ngày này thiếu người:\n'+lines.join('\n')+'\n\nBấm ô THIẾU NGƯỜI trên lịch để xem gợi ý người thay, hoặc để trống.')
+}
 function setOff(id,d,checked,late){
  let p=S.p.find(p=>p.id===id),field=late?'lateOff':'off',hit=checked?S.jobs.filter(j=>j.p===id&&j.d===d&&(!late||overlapsLate(j))):[];
  if(!hit.length)return applyOff(p,field,d,checked);
  let auto=hit.filter(j=>!isManual(j)),man=hit.filter(isManual),paid=man.filter(j=>j.attendance),label=late?'OFF ca gãy (23:00–02:00)':'OFF cả ngày';
- const finish=keepMan=>{
+ const finish=keepMan=>{watchOff(p,d,late);
   S.jobs=S.jobs.filter(j=>!auto.includes(j)&&(keepMan||!man.includes(j)||j.attendance));
   for(let j of keepMan?man:paid)j.offOk=true;
   let kept=keepMan?man.length:paid.length;
@@ -850,9 +866,69 @@ function showMine(z,ds){
  if(me&&!S.p.some(p=>p.id===me))me='';
  let h='<label><b>Tôi là</b> <select id="meSel" onchange="pickMe(this.value)"><option value="">— chọn tên để xem ca của mình —</option>'+S.p.filter(p=>p.active).map(p=>'<option value="'+esc(p.id)+'"'+(p.id===me?' selected':'')+'>'+esc(p.n)+'</option>').join('')+'</select></label>';
  if(me){let p=S.p.find(p=>p.id===me),list=z.inside.filter(j=>j.p===me).sort((x,y)=>x.d.localeCompare(y.d)||x.a-y.a),offs=ds.filter(d=>p.off.includes(d)||p.lateOff?.includes(d));
-  h+='<h3>Ca của tôi · '+hours(list)+' giờ</h3>'+(list.length?'<ul>'+list.map(j=>'<li><b>'+day(j.d)+'</b> · '+esc(roleLabel(j.r))+' · '+range(j.a,j.b)+'</li>').join('')+'</ul>':'<p>Tuần này bạn chưa có ca.</p>')+'<div class="bar"><button class="xBtn" onclick="exportWeek(me)">Lưu ảnh lịch tuần của tôi</button></div>'+(offs.length?'<p class="off">OFF đã đăng ký: '+offs.map(d=>day(d)+(p.off.includes(d)?'':' (ca gãy)')).join(', ')+'</p>':'')}
+  h+='<h3>Ca của tôi · '+hours(list)+' giờ</h3>'+(list.length?'<ul>'+list.map(j=>'<li><b>'+day(j.d)+'</b> · '+esc(roleLabel(j.r))+' · '+range(j.a,j.b)+'</li>').join('')+'</ul>':'<p>Tuần này bạn chưa có ca.</p>')+'<div class="bar"><button class="xBtn" onclick="exportWeek(me)">Lưu ảnh lịch tuần của tôi</button></div>'+(offs.length?'<p class="off">OFF đã đăng ký: '+offs.map(d=>day(d)+(p.off.includes(d)?'':' (ca gãy)')).join(', ')+'</p>':'')+offForm()}
  el.innerHTML=h
 }
+// ---- Đơn OFF ----
+const REQ_ST={cho:'Chờ duyệt',duyet:'Đã duyệt',tuchoi:'Từ chối'};
+let myReq={items:[]},reqReady=false,reqState='',reqs=[],reqBusy=false;
+function cleanReq(x){return x&&typeof x==='object'&&/^\d{4}-\d{2}-\d{2}$/.test(x.d)&&/^[A-Za-z0-9_-]{1,40}$/.test(x.id)&&/^[A-Za-z0-9_-]{1,40}$/.test(x.pid)?{id:x.id,pid:x.pid,n:String(x.n||'').slice(0,60),d:x.d,late:!!x.late,memo:String(x.memo||'').slice(0,120),at:Number(x.at)||0,st:REQ_ST[x.st]?x.st:'cho',why:String(x.why||'').slice(0,120)}:null}
+function staffRequests(){
+ if(!cloud.db||!cloud.user)return;
+ cloud.user.id().then(uid=>{if(!uid){reqState='Đăng nhập claude.ai để gửi đơn OFF.';render();return}
+  cloud.reqRef=cloud.db.doc('offreq/'+uid);
+  let slow=setTimeout(()=>{if(!reqReady){reqState='Mạng chậm, chưa tải được đơn OFF.';render()}},10000);
+  cloud.reqRef.onSnapshot(snap=>{if(snap.metadata?.fromCache&&!reqReady)return;clearTimeout(slow);reqReady=true;reqState='';myReq={items:snap.exists?(snap.data().items||[]).map(cleanReq).filter(Boolean):[]};render()},()=>{clearTimeout(slow);reqState='Không tải được đơn OFF.';render()})
+ }).catch(()=>{})
+}
+function offForm(){
+ if(!inArtifact)return '';
+ let mine=myReq.items.filter(x=>x.pid===me).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,12),t=localDay();
+ return '<h3>Gửi đơn OFF</h3>'+(reqState?'<p><small>'+esc(reqState)+'</small></p>':'')+(reqReady?'<div class="reqForm"><label>Ngày OFF<input id="reqDay" type="date" min="'+t+'" value="'+t+'"></label>'+sel('reqKind','Loại',[['full','OFF cả ngày'],['late','OFF ca gãy 23:00–02:00']],'full')+'<label>Ghi chú (không bắt buộc)<input id="reqMemo" maxlength="120" placeholder="Ví dụ: việc gia đình"></label><button type="button" class="primary" onclick="sendOffReq()">Gửi đơn OFF</button></div>':'<p><small>Đang tải đơn OFF…</small></p>')+(mine.length?'<ul class="reqList">'+mine.map(x=>'<li><b>'+day(x.d)+'/'+x.d.slice(0,4)+'</b> · '+(x.late?'OFF ca gãy':'OFF cả ngày')+(x.memo?' · '+esc(x.memo):'')+' · <span class="st-'+x.st+'">'+REQ_ST[x.st]+'</span>'+(x.why?' <small>('+esc(x.why)+')</small>':'')+(x.st==='cho'?' <button type="button" onclick="cancelOffReq(\''+x.id+'\')">Rút đơn</button>':'')+'</li>').join('')+'</ul>':'')
+}
+async function writeMyReq(items,ok){
+ if(reqBusy)return say('Đang gửi đơn trước, chờ một chút.');reqBusy=true;
+ try{await cloud.reqRef.set({items,at:Date.now()});$('msg').textContent=ok}catch(e){say(e?.code==='invalid_argument'?'Bạn chưa có quyền gửi đơn. Nhờ chủ quán chia sẻ link cho bạn ở mức “Người đóng góp” (Contributor).':'Chưa gửi được, thử lại sau. ('+(e?.message||e)+')')}
+ reqBusy=false
+}
+function sendOffReq(){
+ if(!reqReady||!cloud.reqRef)return say('Chưa kết nối được, thử lại sau.');
+ let d=$('reqDay').value,late=$('reqKind').value==='late',memo=$('reqMemo').value.trim().slice(0,120),p=S.p.find(p=>p.id===me);
+ if(!p)return say('Chọn tên của bạn trước.');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return say('Chọn ngày muốn OFF.');
+ if(d<localDay())return say('Không gửi đơn OFF cho ngày đã qua.');
+ if(myReq.items.some(x=>x.pid===me&&x.d===d&&x.late===late&&x.st!=='tuchoi'))return say('Bạn đã gửi đơn cho ngày này rồi.');
+ let items=[...myReq.items,{id:uid(),pid:me,n:p.n,d,late,memo,at:Date.now(),st:'cho',why:''}].slice(-60);
+ return writeMyReq(items,'Đã gửi đơn OFF '+day(d)+'. Chờ chủ quán duyệt.')
+}
+function cancelOffReq(id){let x=myReq.items.find(x=>x.id===id&&x.st==='cho');if(!x)return;sure('Rút đơn OFF '+day(x.d)+'?','Rút đơn').then(ok=>{if(ok)writeMyReq(myReq.items.filter(y=>y!==x),'Đã rút đơn OFF '+day(x.d)+'.')})}
+// Chủ quán: nghe mọi đơn, duyệt hoặc từ chối.
+function ownerRequests(){
+ let seen=new Set(),first=true;
+ cloud.db.collection('offreq').onSnapshot(qs=>{
+  reqs=qs.docs.filter(d=>d.exists&&/^[A-Za-z0-9_.~:@+-]{1,200}$/.test(d.id)&&!/[']/.test(d.id)).map(d=>({id:d.id,items:(d.data().items||[]).map(cleanReq).filter(Boolean)}));
+  let fresh=reqs.flatMap(r=>r.items.filter(x=>x.st==='cho'&&!seen.has(x.id)));
+  if(!qs.metadata?.fromCache){if(!first&&fresh.length)addLog('he','Nhận '+fresh.length+' đơn OFF mới',fresh.map(x=>x.n+' · '+(x.late?'OFF ca gãy':'OFF')+' '+day(x.d)+(x.memo?' · '+x.memo:'')));
+  for(let r of reqs)for(let x of r.items)seen.add(x.id);first=false}
+  render()
+ },()=>{})
+}
+function reqBoxHtml(){
+ let list=reqs.flatMap(r=>r.items.filter(x=>x.st==='cho').map(x=>({...x,doc:r.id}))).sort((a,b)=>a.d.localeCompare(b.d));
+ if(!list.length)return '';
+ return '<h3>Đơn OFF chờ duyệt ('+list.length+')</h3><ul class="reqList">'+list.map(x=>{let p=S.p.find(p=>p.id===x.pid),bad=!p||p.n!==x.n;return '<li><b>'+esc(x.n)+'</b> · '+(x.late?'OFF ca gãy':'OFF cả ngày')+' '+day(x.d)+'/'+x.d.slice(0,4)+(x.memo?' · '+esc(x.memo):'')+(bad?' <small>(không khớp nhân viên nào)</small>':'')+' <span class="reqBtns"><button type="button" class="primary" onclick="decideReq(\''+x.doc+'\',\''+x.id+'\',true)"'+(bad?' disabled':'')+'>Duyệt</button><button type="button" onclick="decideReq(\''+x.doc+'\',\''+x.id+'\',false)">Từ chối</button></span></li>'}).join('')+'</ul>'
+}
+async function decideReq(doc,id,yes){
+ let r=reqs.find(r=>r.id===doc),x=r?.items.find(x=>x.id===id);if(!x||x.st!=='cho')return;
+ let why='';
+ if(yes){let p=S.p.find(p=>p.id===x.pid);if(!p)return say('Không tìm thấy nhân viên '+x.n+'.');
+  let field=x.late?'lateOff':'off';
+  if(!(p[field]||[]).includes(x.d)){let v=await setOff(p.id,x.d,true,x.late);if(v==='cancel'||v==='')return}
+ }else{why=(await askText('Lý do từ chối (không bắt buộc)'))??null;if(why===null)return}
+ let items=r.items.map(y=>y.id===id?{...y,st:yes?'duyet':'tuchoi',why:why||''}:y);
+ try{await cloud.db.doc('offreq/'+doc).set({items,at:Date.now()});addLog('tay',(yes?'Duyệt':'Từ chối')+' đơn OFF của '+x.n+' '+day(x.d)+(why?' · '+why:''));render()}catch(e){say('Chưa lưu được kết quả duyệt: '+(e?.message||e))}
+}
+function askText(label){return new Promise(done=>{modal('<h2>'+esc(label)+'</h2><label>Lý do<input id="askTextIn" maxlength="120"></label>',()=>{done(val('askTextIn').trim().slice(0,120))},'Từ chối đơn');dlg.addEventListener('close',()=>done(null),{once:true})})}
 // Khung ứng dụng trên điện thoại: thanh tab dưới đáy.
 function drawShell(){
  if(document.body?.dataset)document.body.dataset.mtab=mtab;
@@ -1007,6 +1083,7 @@ function staffMode(){
  document.body.classList.add('staffMode','staffWait');document.querySelector('h1').textContent='Lịch làm việc';syncLabel('· chỉ xem');
  $('msg').textContent='Đang tải lịch chủ quán đã công bố…';
  let got=false,slow=setTimeout(()=>{if(!got)$('msg').textContent='Mạng chậm, chưa tải được lịch. Thử mở lại sau.'},10000);
+ staffRequests();
  cloud.pub.onSnapshot(snap=>{
   if(snap.metadata?.fromCache&&!snap.exists)return;
   got=true;clearTimeout(slow);
@@ -1017,7 +1094,7 @@ function staffMode(){
 async function connectCloud(){
  if(!inArtifact)return;
  $('printBtn').hidden=true;$('moveHint').hidden=true;syncLabel('· đang kết nối…');document.body.classList.add('staffWait');
- let db=await claude.use('db'),user=db&&await claude.use('user');
+ let db=await claude.use('db'),user=db&&await claude.use('user');cloud.db=db;cloud.user=user;
  if(!db){document.body.classList.remove('staffWait');syncLabel('· chỉ lưu trên máy này');return}
  cloud.pub=db.doc('lich/congbo');
  let owner=!!user&&((await user.isOwner())||(await user.canEdit()));
@@ -1026,7 +1103,7 @@ async function connectCloud(){
  let id=await user.id();
  if(!id){syncLabel('· chỉ lưu trên máy này');return}
  if(await user.isOwner()){let b=$('publishBtn');b.hidden=false;cloud.pub.onSnapshot(s=>{if(s.exists)b.title='Đã công bố lúc '+when(s.data().at);b.textContent=s.exists?'Công bố lại lịch cho nhân viên':'Công bố lịch cho nhân viên'},()=>{})}
- cloud.ref=db.collection('data/users/'+id).doc('tasting');
+ cloud.ref=db.collection('data/users/'+id).doc('tasting');if(await user.isOwner())ownerRequests();
  let slow=setTimeout(()=>{if(!cloud.ready)syncLabel('· mạng chậm, chưa đồng bộ')},10000);
  cloud.ref.onSnapshot(snap=>{
   if(snap.metadata?.fromCache&&!cloud.ready)return;
