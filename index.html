@@ -781,17 +781,17 @@ function boardData(){
  let offs=ds.map(d=>[...S.p.filter(p=>p.off.includes(d)).map(p=>p.n),...S.p.filter(p=>p.lateOff?.includes(d)&&!p.off.includes(d)).map(p=>p.n+' (ca gãy)')]);
  return {ds,rows,offs,missing:z.missing}
 }
-function exportWeekForm(pid=''){modal('<h2>Xuất lịch tuần</h2><p>'+fullDate(S.from)+' – '+fullDate(S.to)+'</p>'+sel('xStyle','Kiểu lịch',[['khung','Theo khung giờ (như bảng Lịch)'],['nv','Theo nhân viên']],'khung')+sel('xWho','Nhân viên',[['','Tất cả nhân viên'],...S.p.filter(p=>p.active).map(p=>[p.id,p.n])],pid||(staff?me:''))+sel('xFmt','Định dạng',[['png','Ảnh PNG (gửi Zalo, in ra)'],['csv','Bảng tính CSV (mở bằng Excel)']],'png')+'<small>Chọn một nhân viên thì xuất lịch riêng của người đó.</small>',()=>{exportWeek(val('xWho'),val('xFmt'),val('xStyle'))},'Xuất lịch')}
+function exportWeekForm(pid=''){modal('<h2>Xuất lịch tuần</h2><p>'+fullDate(S.from)+' – '+fullDate(S.to)+'</p>'+sel('xStyle','Kiểu lịch',[['doc','Theo ngày, xếp dọc (xem trên điện thoại)'],['khung','Theo khung giờ (như bảng Lịch)'],['nv','Theo nhân viên']],narrow()?'doc':'khung')+sel('xWho','Nhân viên',[['','Tất cả nhân viên'],...S.p.filter(p=>p.active).map(p=>[p.id,p.n])],pid||(staff?me:''))+sel('xFmt','Định dạng',[['png','Ảnh PNG (gửi Zalo, in ra)'],['csv','Bảng tính CSV (mở bằng Excel)']],'png')+'<small>Chọn một nhân viên thì xuất lịch riêng của người đó.</small>',()=>{exportWeek(val('xWho'),val('xFmt'),val('xStyle'))},'Xuất lịch')}
 async function exportWeek(pid='',kind='png',style='khung'){
  if(pid||style==='nv'||kind==='csv'){var {ds,rows}=weekTable(pid);if(!rows.length)return say('Chưa có nhân viên nào để xuất.')}
- let file='Lich_tuan_'+S.from+'_'+(pid?plain(rows[0].n):style==='nv'?'Theo_nhan_vien':'Theo_khung_gio');
+ let file='Lich_tuan_'+S.from+'_'+(pid?plain(rows[0].n):style==='nv'?'Theo_nhan_vien':style==='doc'?'Theo_ngay':'Theo_khung_gio');
  if(kind==='csv'){let t=[['Nhân viên',...ds.map(day),'Tổng giờ'],...rows.map(r=>[r.n,...r.cells.map(cellText),r.h])];return download(file+'.csv','﻿'+t.map(r=>r.map(x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')}
- try{let blob=pid||style==='nv'?await weekImage(ds,rows,!!pid):await boardImage(boardData());await download(file+'.png',blob,'image/png')}catch(e){say('Không tạo được ảnh: '+(e?.message||e))}
+ try{let blob=pid||style==='nv'?await weekImage(ds,rows,!!pid):style==='doc'?await dayStackImage(boardData()):await boardImage(boardData());await download(file+'.png',blob,'image/png')}catch(e){say('Không tạo được ảnh: '+(e?.message||e))}
 }
 // Khung vẽ chung: nền trắng, tiêu đề, chân trang.
 const IMG={F:'"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif',ink:'#16302e',muted:'#5b6d6a',line:'#d6e0dd',head:'#e8efee',deep:'#0f3b3a',k:'#b07a26',kbg:'#fcf0da',p:'#2f8571',pbg:'#e1f1ec',o:'#7d8a87',obg:'#eef1f0',off:'#a3344c',bad:'#b4433a',badbg:'#fde6e1'};
 function paint(W,H,sub,body){
- const c=document.createElement('canvas'),x=c.getContext('2d'),sc=2,pad=28;
+ const c=document.createElement('canvas'),x=c.getContext('2d'),sc=Math.min(2,Math.sqrt(15e6/(W*H))),pad=28;
  c.width=W*sc;c.height=H*sc;x.scale(sc,sc);
  const u={x,pad,font:(w,n)=>{x.font=w+' '+n+'px '+IMG.F},fit:(t,X,Y,max)=>{t=String(t);while(t.length>1&&x.measureText(t).width>max)t=t.slice(0,-2)+'…';x.fillText(t,X,Y)},hline:(x1,x2,y)=>{x.strokeStyle=IMG.line;x.lineWidth=1;x.beginPath();x.moveTo(x1,y+.5);x.lineTo(x2,y+.5);x.stroke()},vline:(X,y1,y2)=>{x.strokeStyle=IMG.line;x.lineWidth=1;x.beginPath();x.moveTo(X+.5,y1);x.lineTo(X+.5,y2);x.stroke()},
   chip:(X,Y,w,h,fg,bg)=>{x.fillStyle=bg;x.beginPath();if(x.roundRect)x.roundRect(X,Y,w,h,4);else x.rect(X,Y,w,h);x.fill();x.fillStyle=fg;x.fillRect(X,Y,3,h)}};
@@ -832,6 +832,40 @@ function boardImage(B){
   u.font('400',13);offLines.forEach((ls,i)=>{x.fillStyle=ls[0]==='—'?IMG.muted:IMG.off;ls.forEach((t,k)=>x.fillText(t,L+timeW+colW*i+8,y+24+k*17))});
   y+=offH;u.hline(L,R,y);
   for(let i=0;i<=B.ds.length;i++)u.vline(L+timeW+colW*i,top,y);
+ })
+}
+// Ảnh theo ngày xếp dọc: vừa bề ngang điện thoại, mỗi ngày một khối, khung giờ là hàng, mỗi vị trí một cột.
+function dayStackImage(B){
+ const W=720,pad=24,timeW=118,lab=18,chipH=30,gap=4,cellPad=8,dayH=40,offGap=0;
+ const cols=indices(),colW=(W-pad*2-timeW)/cols.length;
+ const blockOf=(c,r)=>c.find(bl=>bl.r===r);
+ const blockH=bl=>bl?lab+(bl.jobs.length+bl.gaps.length)*(chipH+gap):0;
+ const days=B.ds.map((d,i)=>{let rows=B.rows.map(r=>({r,c:r.cells[i]})).filter(x=>x.c.length);return {d,i,rows,rowH:rows.map(x=>Math.max(46,...cols.map(r=>blockH(blockOf(x.c,r))))+cellPad*2-gap)}});
+ const dayBlockH=dy=>dayH+dy.rowH.reduce((a,b)=>a+b,0)+(dy.rows.length?0:34)+14;
+ const H=28+92+days.reduce((s,dy)=>s+dayBlockH(dy),0)+28+30;
+ return paint(W,H,'Theo ngày · '+B.ds.length+' ngày'+(B.missing?' · còn thiếu người':' · đã đủ người'),(u,top)=>{
+  const {x}=u,L=pad,R=W-pad;let y=top;
+  days.forEach(dy=>{
+   // Thanh ngày: tên ngày bên trái, OFF bên phải.
+   x.fillStyle=IMG.deep;if(x.roundRect){x.beginPath();x.roundRect(L,y,R-L,dayH,6);x.fill()}else x.fillRect(L,y,R-L,dayH);
+   u.font('700',17);x.fillStyle='#fff';x.fillText(day(dy.d)+'/'+dy.d.slice(0,4),L+12,y+26);
+   let off=B.offs[dy.i];u.font('400',13);x.fillStyle='#cfe6e0';x.textAlign='right';u.fit(off.length?'OFF: '+off.join(', '):'Không ai OFF',R-12,y+26,(R-L)*0.55);x.textAlign='left';
+   y+=dayH;
+   if(!dy.rows.length){u.font('400',14);x.fillStyle=IMG.muted;x.fillText('Không có ca trong ngày này.',L+12,y+22);y+=34}
+   dy.rows.forEach((row,k)=>{
+    let h=dy.rowH[k];if(k)u.hline(L,R,y);
+    u.font('700',14);x.fillStyle=IMG.ink;x.fillText(row.r.t.replace(' (+1)',''),L+8,y+22);
+    u.font('400',11);x.fillStyle=IMG.muted;let ny=y+38;row.r.names.forEach(n=>{u.fit(n,L+8,ny,timeW-12);ny+=14});
+    cols.forEach((r,ci)=>{let bl=blockOf(row.c,r);if(!bl)return;let X=L+timeW+colW*ci+4,w=colW-8,yy=y+cellPad;
+     u.font('600',11);x.fillStyle=IMG.muted;u.fit(bl.role+' · cần '+bl.need,X,yy+11,w);yy+=lab;
+     let fg=bl.r===0?IMG.k:IMG.p,bg=bl.r===0?IMG.kbg:IMG.pbg;
+     const one=(name,time,f,b,bold)=>{u.chip(X,yy,w,chipH,f,b);u.font(bold?'700':'600',14);x.fillStyle=bold?IMG.bad:IMG.ink;u.fit(name,X+9,yy+20,bold?w*0.66:w*0.5);u.font('400',12);x.fillStyle=bold?IMG.bad:IMG.muted;x.textAlign='right';x.fillText(time,X+w-6,yy+20);x.textAlign='left';yy+=chipH+gap};
+     bl.jobs.forEach(j=>one((j.off?'⚠ ':'')+j.n,j.t.replace(' (+1)',''),fg,bg,false));
+     bl.gaps.forEach(g=>one('THIẾU '+g.n+' NGƯỜI',g.t.replace(' (+1)',''),IMG.bad,IMG.badbg,true));
+    });
+    y+=h});
+   u.hline(L,R,y);y+=14;
+  });
  })
 }
 // Ảnh theo nhân viên (hàng là người) hoặc lịch riêng một người (dọc theo ngày).
