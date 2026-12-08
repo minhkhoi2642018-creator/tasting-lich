@@ -352,6 +352,7 @@ function upgrade(s){
  s.log=(Array.isArray(s.log)?s.log:[]).filter(e=>e&&Number.isFinite(e.t)&&typeof e.m==='string').map(e=>({t:e.t,k:['tay','tu','he','xuat'].includes(e.k)?e.k:'he',m:e.m.slice(0,300),d:Array.isArray(e.d)?e.d.filter(x=>typeof x==='string').slice(0,40).map(x=>x.slice(0,200)):[]})).slice(-300);
  // Luật OFF (12/2026): chỉ ca xếp tay được giữ vào ngày OFF. Dữ liệu cũ chưa phân biệt, nên ca chưa khóa, chưa chấm công bị bỏ dấu giữ.
  if(!s.offManualOnly){let n=0;for(let j of s.jobs||[])if(j.offOk&&!j.lock&&!j.attendance&&!j.manual){delete j.offOk;n++}s.offManualOnly=true;if(n){migratedOff=n;s.log.push({t:Date.now(),k:'he',m:'Áp dụng luật mới: ngày OFF không tự xếp ca. Bỏ '+n+' ca tự xếp vào ngày OFF, lịch được xếp lại.',d:[]})}}
+ if(!Number.isInteger(s.maxOff)||s.maxOff<0)s.maxOff=2;
  delete s.rest;s.version=4;roles=s.roles;return s
 }
 let migratedOff=0;
@@ -488,7 +489,7 @@ function describe(o,n){
  let ot=new Map((o.shifts||[]).map(t=>[t.id,t])),nt=new Set((n.shifts||[]).map(t=>t.id));
  for(let t of n.shifts||[]){let q=ot.get(t.id);if(!q)out.push('Thêm mẫu ca '+t.n+' '+range(t.a,t.b));else if(JSON.stringify(q)!==JSON.stringify(t))out.push('Sửa mẫu ca '+t.n+' '+range(t.a,t.b))}
  for(let q of o.shifts||[])if(!nt.has(q.id))out.push('Xóa mẫu ca '+q.n);
- const CFG={a:'giờ mở cửa',b:'giờ đóng cửa',days:'ngày kinh doanh',target:'giờ mục tiêu/ngày',cap:'giới hạn giờ/ngày',week:'giới hạn giờ/tuần',maxDays:'số ngày tối đa',priority:'ưu tiên xếp ca',step:'bước thời gian',roles:'vị trí',cov:'nhu cầu',holidayRates:'đơn giá ngày lễ',payMonths:'đơn giá lương tháng',weekMonth:'tháng xem tuần'};
+ const CFG={a:'giờ mở cửa',b:'giờ đóng cửa',days:'ngày kinh doanh',target:'giờ mục tiêu/ngày',cap:'giới hạn giờ/ngày',week:'giới hạn giờ/tuần',maxDays:'số ngày tối đa',maxOff:'tối đa người OFF/ngày',priority:'ưu tiên xếp ca',step:'bước thời gian',roles:'vị trí',cov:'nhu cầu',holidayRates:'đơn giá ngày lễ',payMonths:'đơn giá lương tháng',weekMonth:'tháng xem tuần'};
  let cfg=Object.keys(CFG).filter(k=>JSON.stringify(o[k])!==JSON.stringify(n[k])).map(k=>CFG[k]);
  if(cfg.length)out.push('Đổi cấu hình: '+cfg.join(', '));
  return {lines:[...out,...add,...del,...chg],add:add.length,del:del.length,chg:chg.length,other:out.length}
@@ -552,7 +553,7 @@ if(view===6){$('board').innerHTML=logView();$('logFilter').onchange=e=>{logFilte
 if(view===5)$('board').innerHTML='<h2>Ca xếp dù đã đăng ký OFF</h2><small>Chỉ ca xếp tay mới được giữ vào ngày OFF (đã bấm “Tiếp tục” hoặc “Giữ ca xếp tay”). Bộ tự xếp không bao giờ xếp vào ngày OFF.</small>'+(offList.length&&narrow()?offList.map(j=>'<div class="mSlot"><div class="mHead"><b>'+day(j.d)+' · '+nameOf(j.p)+'</b><span>'+esc(roleLabel(j.r))+'</span></div><p>'+range(j.a,j.b)+' · '+hours([j])+' giờ<br><b class="off">'+offKind(j)+'</b></p><div class="bar">'+btn("edit('"+j.id+"')",'Sửa ca')+btn("dropJob('"+j.id+"')",'Bỏ ca')+'</div></div>').join(''):offList.length?table(['Ngày','Nhân viên','Vị trí','Giờ','Loại OFF đã đăng ký','Thao tác'],offList.map(j=>[day(j.d),nameOf(j.p),esc(roleLabel(j.r)),range(j.a,j.b)+'<small>'+hours([j])+' giờ</small>','<b class="off">'+offKind(j)+'</b>',btn("edit('"+j.id+"')",'Sửa ca')+btn("dropJob('"+j.id+"')",'Bỏ ca')])):'<p>Không có ca nào xếp vào ngày nhân viên đã đăng ký OFF.</p>');
 if(view===3){let weeks=[...new Set(ds.map(monday))];$('board').innerHTML=weeks.map(w=>'<h2>Tuần '+day(w)+'</h2>'+table(['Nhân viên',...roles.map(n=>n+' (h)'),...(S.jobs.some(j=>j.r===combinedRole)?['Chưa tách vị trí (h)']:[]),'Tổng (h)','Ca gãy (ngày)','Giờ vượt mục tiêu','OFF đăng ký','Nghỉ chuyển ca ngắn nhất'],S.p.filter(p=>p.active).map(p=>{let wd=ds.filter(d=>monday(d)===w),js=[...z.valid].filter(j=>j.p===p.id&&wd.includes(j.d)),days=wd.map(d=>js.filter(j=>j.d===d)),rest=[];for(let j of js){let prev=S.jobs.filter(x=>x.p===p.id&&x.d<j.d).map(x=>base(x.d)+x.b);if(prev.length)rest.push((base(j.d)+j.a-Math.max(...prev))/60)}return [esc(p.n),...[...indices(),...(S.jobs.some(j=>j.r===combinedRole)?[combinedRole]:[])].map(r=>hours(js.filter(j=>j.r===r))),hours(js),days.filter(s=>segments(s)>1).length,days.reduce((s,l)=>s+Math.max(0,hours(l)-S.target),0),wd.filter(d=>p.off.includes(d)).length,rest.length?Math.min(...rest)+' giờ':'—']}))).join('')}
 $('issues').innerHTML=z.errors.map(x=>'<p class="bad">'+esc(x)+'</p>').join('')+z.gaps.map(g=>{let reasons=S.p.filter(p=>p.active).map(p=>{let j={...g,p:p.id};return esc(p.n)+': '+esc(violations(j,S.jobs).join(', ')||'có thể thử điều chỉnh ca')});return '<p class="bad">'+day(g.d)+' · '+roles[g.r]+' '+range(g.a,g.b)+' · thiếu '+g.n+' người. Cần bố trí hỗ trợ.</p><small>'+reasons.join(' · ')+'</small>'}).join('')+z.warnings.map(x=>'<p class="warn">'+esc(x)+'</p>').join('')+(z.missing||z.errors.length?'':'<p>Đã phủ đủ các vị trí trong khoảng đã chọn.</p>')+'<p class="muted">Giờ công chưa trừ nghỉ giữa ca.</p>';
-$('settings').innerHTML='<form id="cfg">'+input('df','Từ ngày',S.from,'date','required')+input('dt','Đến ngày',S.to,'date','required')+input('oa','Mở cửa',fmt(S.a),'time','required')+input('ob','Đóng cửa',fmt(S.b),'time','required')+'<p>'+['CN','T2','T3','T4','T5','T6','T7'].map((n,i)=>ck('wd'+i,n,S.days.includes(i))).join('')+'</p>'+[['target','Mục tiêu giờ/ngày',S.target],['cap','Trần giờ/ngày',S.cap],['week','Trần giờ/tuần',S.week],['maxDays','Số ngày làm tối đa/tuần',S.maxDays]].map(([k,n,v])=>input(k,n,v,'number','required min="0" step="'+(['rest','target','cap','week'].includes(k)?'0.25':'1')+'"')).join('')+sel('step','Bước xếp ca (phút)',[[15,15],[30,30]],S.step)+sel('priority','Ưu tiên',['Cân bằng giờ công','Giảm ca gãy','Giảm tăng ca','Bộ phận chính'].map(x=>[x,x]),S.priority)+'<p>Trần giờ bằng 0 nghĩa là không giới hạn.</p><button>Lưu cấu hình</button></form>';$('cfg').onsubmit=e=>{e.preventDefault();let ds=[0,1,2,3,4,5,6].filter(i=>on('wd'+i));if(val('df')>val('dt')||!ds.length||num('maxDays')>7)return say('Kiểm tra khoảng ngày, ngày mở cửa và số ngày làm tối đa.');let a=tm(val('oa')),b=tm(val('ob'));if(S.shifts.some(t=>t.a<a||t.b>(b<=a?b+1440:b)))return say('Sửa khung ca nằm ngoài giờ mở cửa trước.');Object.assign(S,{from:val('df'),to:val('dt'),days:ds,a,b:b<=a?b+1440:b,target:num('target'),cap:num('cap'),week:num('week'),maxDays:num('maxDays'),step:num('step'),priority:val('priority')});render();queueSolve()};
+$('settings').innerHTML='<form id="cfg">'+input('df','Từ ngày',S.from,'date','required')+input('dt','Đến ngày',S.to,'date','required')+input('oa','Mở cửa',fmt(S.a),'time','required')+input('ob','Đóng cửa',fmt(S.b),'time','required')+'<p>'+['CN','T2','T3','T4','T5','T6','T7'].map((n,i)=>ck('wd'+i,n,S.days.includes(i))).join('')+'</p>'+[['target','Mục tiêu giờ/ngày',S.target],['cap','Trần giờ/ngày',S.cap],['week','Trần giờ/tuần',S.week],['maxDays','Số ngày làm tối đa/tuần',S.maxDays],['maxOff','Tối đa người OFF mỗi ngày (0 = không giới hạn)',S.maxOff]].map(([k,n,v])=>input(k,n,v,'number','required min="0" step="'+(['rest','target','cap','week'].includes(k)?'0.25':'1')+'"')).join('')+sel('step','Bước xếp ca (phút)',[[15,15],[30,30]],S.step)+sel('priority','Ưu tiên',['Cân bằng giờ công','Giảm ca gãy','Giảm tăng ca','Bộ phận chính'].map(x=>[x,x]),S.priority)+'<p>Trần giờ bằng 0 nghĩa là không giới hạn.</p><button>Lưu cấu hình</button></form>';$('cfg').onsubmit=e=>{e.preventDefault();let ds=[0,1,2,3,4,5,6].filter(i=>on('wd'+i));if(val('df')>val('dt')||!ds.length||num('maxDays')>7)return say('Kiểm tra khoảng ngày, ngày mở cửa và số ngày làm tối đa.');let a=tm(val('oa')),b=tm(val('ob'));if(S.shifts.some(t=>t.a<a||t.b>(b<=a?b+1440:b)))return say('Sửa khung ca nằm ngoài giờ mở cửa trước.');Object.assign(S,{from:val('df'),to:val('dt'),days:ds,a,b:b<=a?b+1440:b,target:num('target'),cap:num('cap'),week:num('week'),maxDays:num('maxDays'),maxOff:Math.max(0,Math.round(num('maxOff'))),step:num('step'),priority:val('priority')});render();queueSolve()};
 let teamDates=pickedWeek?Array.from({length:7},(_,i)=>shift(pickedWeek,i)).filter(d=>S.days.includes(weekday(d))):ds;
 let teamStart=pickedWeek||S.from,teamEnd=pickedWeek?shift(pickedWeek,6):S.to;
 $('generate').textContent=pickedWeek?'Tự động xếp ca cho tuần đã chọn':'Tự động xếp ca cho khoảng ngày đang xem';
@@ -608,6 +609,10 @@ function why(c,d,a,b){return c.v.map(x=>x==='Ngoài khung giờ'?'Chỉ làm '+r
 function pickCand(pid,a,b,el){$('ep').value=pid;$('ea').value=fmt(a);$('eb').value=fmt(b);document.querySelectorAll('.cand').forEach(x=>x.classList.remove('picked'));el?.closest('.cand')?.classList.add('picked')}
 // Sau khi đăng ký OFF và xếp lại: nếu ngày đó còn khung thiếu người thì báo ngay.
 let offWatch=null;
+// Số người đã OFF (cả ngày hoặc ca gãy) trong một ngày, không tính người đang xét.
+const offCount=(d,except='')=>S.p.filter(p=>p.active&&p.id!==except&&(p.off.includes(d)||p.lateOff?.includes(d))).length;
+const offFull=(d,except='')=>!!S.maxOff&&offCount(d,except)>=S.maxOff;
+const offFullText=d=>day(d)+'/'+d.slice(0,4)+' đã có '+offCount(d)+' người OFF ('+S.p.filter(p=>p.active&&(p.off.includes(d)||p.lateOff?.includes(d))).map(p=>p.n).join(', ')+'), mức tối đa là '+S.maxOff+' người/ngày.';
 const dayMissing=d=>inspect(S.jobs).gaps.filter(g=>g.d===d).reduce((s,g)=>s+(g.b-g.a)*g.n/60,0);
 function watchOff(p,d,late){if(dates().includes(d))offWatch={n:p.n,d,late,before:dayMissing(d)}}
 function checkOffWatch(){
@@ -618,8 +623,10 @@ function checkOffWatch(){
  addLog('he','Cảnh báo: '+w.n+' OFF '+day(w.d)+' làm thiếu '+now+' giờ',lines.map(x=>x.slice(2)));render();
  say(w.n+' '+(w.late?'OFF ca gãy':'OFF')+' '+day(w.d)+' làm ngày này thiếu người:\n'+lines.join('\n')+'\n\nBấm ô THIẾU NGƯỜI trên lịch để xem gợi ý người thay, hoặc để trống.')
 }
-function setOff(id,d,checked,late){
- let p=S.p.find(p=>p.id===id),field=late?'lateOff':'off',hit=checked?S.jobs.filter(j=>j.p===id&&j.d===d&&(!late||overlapsLate(j))):[];
+function setOff(id,d,checked,late,forced=false){
+ let pp=S.p.find(p=>p.id===id),already=pp&&(pp.off.includes(d)||pp.lateOff?.includes(d));
+ if(checked&&!forced&&!already&&offFull(d,id))return sure(offFullText(d)+'\nVẫn đăng ký OFF cho '+pp.n+'?','Vẫn đăng ký').then(ok=>{if(!ok){render();return 'cancel'}return setOff(id,d,checked,late,true)});
+ let p=pp,field=late?'lateOff':'off',hit=checked?S.jobs.filter(j=>j.p===id&&j.d===d&&(!late||overlapsLate(j))):[];
  if(!hit.length)return applyOff(p,field,d,checked);
  let auto=hit.filter(j=>!isManual(j)),man=hit.filter(isManual),paid=man.filter(j=>j.attendance),label=late?'OFF ca gãy (23:00–02:00)':'OFF cả ngày';
  const finish=keepMan=>{watchOff(p,d,late);
@@ -872,19 +879,28 @@ function showMine(z,ds){
 // ---- Đơn OFF ----
 const REQ_ST={cho:'Chờ duyệt',duyet:'Đã duyệt',tuchoi:'Từ chối'};
 let myReq={items:[]},reqReady=false,reqState='',reqs=[],reqBusy=false;
-function cleanReq(x){return x&&typeof x==='object'&&/^\d{4}-\d{2}-\d{2}$/.test(x.d)&&/^[A-Za-z0-9_-]{1,40}$/.test(x.id)&&/^[A-Za-z0-9_-]{1,40}$/.test(x.pid)?{id:x.id,pid:x.pid,n:String(x.n||'').slice(0,60),d:x.d,late:!!x.late,memo:String(x.memo||'').slice(0,120),at:Number(x.at)||0,st:REQ_ST[x.st]?x.st:'cho',why:String(x.why||'').slice(0,120)}:null}
+function cleanReq(x){return x&&typeof x==='object'&&/^\d{4}-\d{2}-\d{2}$/.test(x.d)&&/^[A-Za-z0-9_-]{1,40}$/.test(x.id)&&/^[A-Za-z0-9_-]{1,40}$/.test(x.pid)?{id:x.id,pid:x.pid,n:String(x.n||'').slice(0,60),d:x.d,late:!!x.late,memo:String(x.memo||'').slice(0,120),at:Number(x.at)||0,dt:Number(x.dt)||0,st:REQ_ST[x.st]?x.st:'cho',why:String(x.why||'').slice(0,120)}:null}
 function staffRequests(){
  if(!cloud.db||!cloud.user)return;
  cloud.user.id().then(uid=>{if(!uid){reqState='Đăng nhập claude.ai để gửi đơn OFF.';render();return}
   cloud.reqRef=cloud.db.doc('offreq/'+uid);
   let slow=setTimeout(()=>{if(!reqReady){reqState='Mạng chậm, chưa tải được đơn OFF.';render()}},10000);
-  cloud.reqRef.onSnapshot(snap=>{if(snap.metadata?.fromCache&&!reqReady)return;clearTimeout(slow);reqReady=true;reqState='';myReq={items:snap.exists?(snap.data().items||[]).map(cleanReq).filter(Boolean):[]};render()},()=>{clearTimeout(slow);reqState='Không tải được đơn OFF.';render()})
+  cloud.reqRef.onSnapshot(snap=>{if(snap.metadata?.fromCache&&!reqReady)return;clearTimeout(slow);reqReady=true;reqState='';myReq={items:snap.exists?(snap.data().items||[]).map(cleanReq).filter(Boolean):[]};render();notifyDecisions()},()=>{clearTimeout(slow);reqState='Không tải được đơn OFF.';render()})
  }).catch(()=>{})
+}
+// Lần mở link sau khi chủ quán xử lý đơn: báo một lần, nhớ trên máy đã báo đơn nào.
+function notifyDecisions(){
+ let seen;try{seen=new Set(JSON.parse(localStorage.getItem('tasting.reqSeen')||'[]'))}catch{seen=new Set()}
+ let fresh=myReq.items.filter(x=>x.st!=='cho'&&!seen.has(x.id)&&(!x.dt||Date.now()-x.dt<14*864e5));
+ if(!fresh.length)return;
+ for(let x of fresh)seen.add(x.id);
+ try{localStorage.setItem('tasting.reqSeen',JSON.stringify([...seen].slice(-200)))}catch{}
+ say('Kết quả đơn OFF:\n'+fresh.sort((a,b)=>a.d.localeCompare(b.d)).map(x=>'• '+x.n+' · '+day(x.d)+'/'+x.d.slice(0,4)+' '+(x.late?'OFF ca gãy':'OFF cả ngày')+': '+(x.st==='duyet'?'ĐÃ DUYỆT':'BỊ TỪ CHỐI'+(x.why?' (lý do: '+x.why+')':''))).join('\n'))
 }
 function offForm(){
  if(!inArtifact)return '';
  let mine=myReq.items.filter(x=>x.pid===me).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,12),t=localDay();
- return '<h3>Gửi đơn OFF</h3>'+(reqState?'<p><small>'+esc(reqState)+'</small></p>':'')+(reqReady?'<div class="reqForm"><label>Ngày OFF<input id="reqDay" type="date" min="'+t+'" value="'+t+'"></label>'+sel('reqKind','Loại',[['full','OFF cả ngày'],['late','OFF ca gãy 23:00–02:00']],'full')+'<label>Ghi chú (không bắt buộc)<input id="reqMemo" maxlength="120" placeholder="Ví dụ: việc gia đình"></label><button type="button" class="primary" onclick="sendOffReq()">Gửi đơn OFF</button></div>':'<p><small>Đang tải đơn OFF…</small></p>')+(mine.length?'<ul class="reqList">'+mine.map(x=>'<li><b>'+day(x.d)+'/'+x.d.slice(0,4)+'</b> · '+(x.late?'OFF ca gãy':'OFF cả ngày')+(x.memo?' · '+esc(x.memo):'')+' · <span class="st-'+x.st+'">'+REQ_ST[x.st]+'</span>'+(x.why?' <small>('+esc(x.why)+')</small>':'')+(x.st==='cho'?' <button type="button" onclick="cancelOffReq(\''+x.id+'\')">Rút đơn</button>':'')+'</li>').join('')+'</ul>':'')
+ return '<h3>Gửi đơn OFF</h3>'+(reqState?'<p><small>'+esc(reqState)+'</small></p>':'')+(reqReady?'<div class="reqForm"><label>Ngày OFF<input id="reqDay" type="date" min="'+t+'" value="'+t+'"></label>'+sel('reqKind','Loại',[['full','OFF cả ngày'],['late','OFF ca gãy 23:00–02:00']],'full')+'<label>Ghi chú (không bắt buộc)<input id="reqMemo" maxlength="120" placeholder="Ví dụ: việc gia đình"></label><small>'+(S.maxOff?'Mỗi ngày tối đa '+S.maxOff+' người OFF. ':'')+'Đơn cần chủ quán duyệt.</small><button type="button" class="primary" onclick="sendOffReq()">Gửi đơn OFF</button></div>':'<p><small>Đang tải đơn OFF…</small></p>')+(mine.length?'<ul class="reqList">'+mine.map(x=>'<li><b>'+day(x.d)+'/'+x.d.slice(0,4)+'</b> · '+(x.late?'OFF ca gãy':'OFF cả ngày')+(x.memo?' · '+esc(x.memo):'')+' · <span class="st-'+x.st+'">'+REQ_ST[x.st]+(x.dt?' lúc '+when(x.dt):'')+'</span>'+(x.why?' <small>('+esc(x.why)+')</small>':'')+(x.st==='cho'?' <button type="button" onclick="cancelOffReq(\''+x.id+'\')">Rút đơn</button>':'')+'</li>').join('')+'</ul>':'')
 }
 async function writeMyReq(items,ok){
  if(reqBusy)return say('Đang gửi đơn trước, chờ một chút.');reqBusy=true;
@@ -898,6 +914,7 @@ function sendOffReq(){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return say('Chọn ngày muốn OFF.');
  if(d<localDay())return say('Không gửi đơn OFF cho ngày đã qua.');
  if(myReq.items.some(x=>x.pid===me&&x.d===d&&x.late===late&&x.st!=='tuchoi'))return say('Bạn đã gửi đơn cho ngày này rồi.');
+ if(offFull(d,me))return say(offFullText(d)+'\nChọn ngày khác, hoặc nói trực tiếp với chủ quán.');
  let items=[...myReq.items,{id:uid(),pid:me,n:p.n,d,late,memo,at:Date.now(),st:'cho',why:''}].slice(-60);
  return writeMyReq(items,'Đã gửi đơn OFF '+day(d)+'. Chờ chủ quán duyệt.')
 }
@@ -916,7 +933,7 @@ function ownerRequests(){
 function reqBoxHtml(){
  let list=reqs.flatMap(r=>r.items.filter(x=>x.st==='cho').map(x=>({...x,doc:r.id}))).sort((a,b)=>a.d.localeCompare(b.d));
  if(!list.length)return '';
- return '<h3>Đơn OFF chờ duyệt ('+list.length+')</h3><ul class="reqList">'+list.map(x=>{let p=S.p.find(p=>p.id===x.pid),bad=!p||p.n!==x.n;return '<li><b>'+esc(x.n)+'</b> · '+(x.late?'OFF ca gãy':'OFF cả ngày')+' '+day(x.d)+'/'+x.d.slice(0,4)+(x.memo?' · '+esc(x.memo):'')+(bad?' <small>(không khớp nhân viên nào)</small>':'')+' <span class="reqBtns"><button type="button" class="primary" onclick="decideReq(\''+x.doc+'\',\''+x.id+'\',true)"'+(bad?' disabled':'')+'>Duyệt</button><button type="button" onclick="decideReq(\''+x.doc+'\',\''+x.id+'\',false)">Từ chối</button></span></li>'}).join('')+'</ul>'
+ return '<h3>Đơn OFF chờ duyệt ('+list.length+')</h3><ul class="reqList">'+list.map(x=>{let p=S.p.find(p=>p.id===x.pid),bad=!p||p.n!==x.n;return '<li><b>'+esc(x.n)+'</b> · '+(x.late?'OFF ca gãy':'OFF cả ngày')+' '+day(x.d)+'/'+x.d.slice(0,4)+(x.memo?' · '+esc(x.memo):'')+(bad?' <small>(không khớp nhân viên nào)</small>':'')+(!bad&&offFull(x.d,x.pid)?' <small class="st-tuchoi">· ngày này đã đủ '+S.maxOff+' người OFF</small>':'')+' <span class="reqBtns"><button type="button" class="primary" onclick="decideReq(\''+x.doc+'\',\''+x.id+'\',true)"'+(bad?' disabled':'')+'>Duyệt</button><button type="button" onclick="decideReq(\''+x.doc+'\',\''+x.id+'\',false)">Từ chối</button></span></li>'}).join('')+'</ul>'
 }
 async function decideReq(doc,id,yes){
  let r=reqs.find(r=>r.id===doc),x=r?.items.find(x=>x.id===id);if(!x||x.st!=='cho')return;
@@ -925,7 +942,7 @@ async function decideReq(doc,id,yes){
   let field=x.late?'lateOff':'off';
   if(!(p[field]||[]).includes(x.d)){let v=await setOff(p.id,x.d,true,x.late);if(v==='cancel'||v==='')return}
  }else{why=(await askText('Lý do từ chối (không bắt buộc)'))??null;if(why===null)return}
- let items=r.items.map(y=>y.id===id?{...y,st:yes?'duyet':'tuchoi',why:why||''}:y);
+ let items=r.items.map(y=>y.id===id?{...y,st:yes?'duyet':'tuchoi',why:why||'',dt:Date.now()}:y);
  try{await cloud.db.doc('offreq/'+doc).set({items,at:Date.now()});addLog('tay',(yes?'Duyệt':'Từ chối')+' đơn OFF của '+x.n+' '+day(x.d)+(why?' · '+why:''));render()}catch(e){say('Chưa lưu được kết quả duyệt: '+(e?.message||e))}
 }
 function askText(label){return new Promise(done=>{modal('<h2>'+esc(label)+'</h2><label>Lý do<input id="askTextIn" maxlength="120"></label>',()=>{done(val('askTextIn').trim().slice(0,120))},'Từ chối đơn');dlg.addEventListener('close',()=>done(null),{once:true})})}
