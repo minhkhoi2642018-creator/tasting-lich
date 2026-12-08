@@ -221,6 +221,9 @@ dialog input[type=checkbox]{width:20px;height:20px;min-height:0}
 .logTime{font-variant-numeric:tabular-nums;font-weight:600}.logKind{font-size:12px;color:#5b6d6a}.logText{min-width:0;overflow-wrap:anywhere}
 .logText details{margin-top:4px}.logText summary{cursor:pointer;color:#2f8571;font-size:13px}.logText ul{margin:4px 0 0;padding-left:18px;font-size:13px}
 .logEmpty{color:#5b6d6a}
+.cands{margin:12px 0 4px;padding:10px;border:1px solid #d6e0dd;border-radius:10px;background:#f6faf9}.cands>p{margin:0 0 6px}
+.cands ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}.cand{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;background:#fff;border:1px solid #d6e0dd;border-left:4px solid #7d8a87}
+.cand.k-full{border-left-color:#2f8571}.cand.k-part{border-left-color:#b07a26}.cand.k-off{border-left-color:#a3344c}.cand.k-no{opacity:.7}.cand.picked{outline:2px solid #2f8571}.cand small{color:#5b6d6a}.candBtn{flex:none;min-width:64px}
 @media(max-width:700px){.logItem{grid-template-columns:44px 1fr;font-size:13px}.logKind{grid-column:2}.logText{grid-column:1/-1}}
 </style><header class="top"><div class="brand"><b>TASTING</b><span id="topWeek"></span></div><small id="sync"></small></header><div id="msgBar"><span id="msg" role="status"></span></div><main><h1 data-t="xep">Xếp ca tự động</h1><div id="period" data-t="xep"></div><details id="weekPanel" class="noPrint" data-t="xep" open><summary>Chọn tuần xếp lịch</summary><div id="calendar"></div></details><details id="team" data-t="xep"><summary>Đội ngũ, ngày OFF và ca cứng</summary><div id="people"></div></details><details id="staffing" data-t="xep"><summary>Nhu cầu theo ca</summary><div id="demand"></div></details><div class="bar runBar" data-t="xep"><button class="primary" id="generate"></button><button id="helper"></button><button id="publishBtn" hidden onclick="publishSchedule()">Công bố lịch cho nhân viên</button></div><h2 id="resultPeriod" data-t="lich nv them"></h2><div id="mine" data-t="lich nv" hidden></div><div class="cards" id="metrics" data-t="them"></div><div class="bar noPrint" data-t="them"><button onclick="exportWeekForm()">Xuất lịch tuần (ảnh / CSV)</button><button onclick="exportPayroll()">Xuất chấm công và bảng lương (.xlsx)</button></div><nav id="nav" data-t="them"></nav><section data-t="lich nv them"><div class="scroll" id="board"></div></section><details data-t="them"><summary>Kiểm tra lịch và giờ cần duyệt</summary><div id="issues"></div></details><details data-t="them"><summary>Cấu hình lịch và chính sách</summary><div id="settings"></div></details><details data-t="them"><summary>Xuất lịch và sao lưu</summary><div class="bar"><button onclick="exportWeekForm()">Xuất lịch tuần (ảnh / CSV)</button><button onclick="csv()">Xuất CSV</button><button id="printBtn" onclick="print()">In / Lưu PDF</button><button onclick="download('tasting.json',JSON.stringify(S,null,2),'application/json')">Sao lưu JSON</button><label class="fileBtn">Khôi phục JSON<input type="file" accept=".json,application/json" onchange="restore(this)"></label><button onclick="resetSample()">Đặt lại tuần mẫu</button></div><small id="moveHint">Chuyển lịch sang máy khác (máy tính ↔ điện thoại): bấm “Sao lưu JSON”, gửi tệp sang máy kia, mở trang ở đó, vào mục này và chọn “Khôi phục JSON”.</small></details></main><nav id="mnav" aria-label="Chuyển mục"></nav><dialog id="dlg"><div id="form"></div><button onclick="dlg.close()">Đóng</button></dialog><dialog id="offAsk" role="alertdialog" aria-labelledby="offAskTitle" aria-describedby="offAskText"><form method="dialog"><h2 id="offAskTitle" class="off"></h2><p id="offAskText"></p><p class="bar" id="offAskBtns"></p></form></dialog><script>
 'use strict';
@@ -508,7 +511,7 @@ function clearLog(){sure('Xóa toàn bộ nhật ký xử lý? Lịch và dữ l
 function queueAfterHelper(){let fn=$('helper').onclick;$('helper').onclick=()=>{fn();queueSolve()};$('generate').onclick=scheduleWeek}
 
 function render(){if(!staff)track();if(migratedOff&&!staff){migratedOff=0;setTimeout(queueSolve,0)}if(staff&&view>1)view=0;if(mtab!=='xep'||staff)mtab=view===0?'lich':view===1?'nv':'them';drawWeeks();showDemand();try{if(!staff)localStorage.setItem(key,JSON.stringify(S))}catch{if(!cloud.ready)storageWarning='Trình duyệt không lưu được dữ liệu. Hãy sao lưu JSON.'}saveCloud();let z=inspect(S.jobs),ds=dates(),offList=z.inside.filter(j=>j.offOk&&offKind(j)).sort((x,y)=>x.d.localeCompare(y.d)||x.a-y.a);if(!ds.includes(focus))focus=ds[0]||'';$('period').textContent=(S.from===monday(S.from)&&S.to===shift(S.from,6)?weekLabel(S.weekMonth&&monthWeeks(S.weekMonth).includes(S.from)?S.weekMonth:S.from.slice(0,7),S.from)+' · ':'')+day(S.from)+' – '+day(S.to)+'/'+S.to.slice(0,4)+' · '+ds.length+' ngày kinh doanh';$('metrics').innerHTML=[[z.need-z.missing+' / '+z.need,'Giờ phủ vị trí / nhu cầu'],[z.missing+' giờ','Thiếu người'],[z.warnings.filter(x=>x.includes('cần duyệt')).length,'Ngày công cần duyệt'],[offList.length,'<a href="#" onclick="view=5;render();return false">Ca xếp dù OFF</a>']].map(([v,n])=>'<div><strong>'+v+'</strong>'+n+'</div>').join('');$('msg').textContent=staff?note:storageWarning;$('helper').hidden=!S.p.some(p=>p.id==='p5');$('helper').textContent=S.p.find(p=>p.id==='p5')?.active?'Hủy xác nhận hỗ trợ':'Xác nhận hỗ trợ Chủ nhật';showMine(z,ds);drawShell();$('nav').innerHTML=['Lịch theo tuần','Theo nhân viên','Timeline ngày','Thống kê','Chấm công & lương tháng','⚠ Ca xếp dù OFF ('+offList.length+')','Nhật ký ('+(S.log||[]).length+')'].slice(0,staff?2:7).map((n,i)=>'<button aria-pressed="'+(i===view)+'" onclick="view='+i+';render()">'+n+'</button>').join('');
-let chip=j=>btn("edit('"+j.id+"')",(j.lock?'🔒 ':'')+(j.offOk?'⚠ OFF · ':'')+nameOf(j.p)+(j.r===combinedRole?' · Bếp/Pha chế':'')+'<small>'+range(j.a,j.b)+'</small>',z.valid.has(j)?(j.r?'p':'k'):'bad'),gap=g=>btn("addGap('"+g.d+"',"+[g.r,g.a,g.b].join(',')+")",'THIẾU '+g.n+' NGƯỜI<small>'+range(g.a,g.b)+'</small>','bad'),jobs=(d,r)=>z.inside.filter(j=>j.d===d&&covers(j,r)).sort((a,b)=>a.a-b.a),rows=[];
+let chip=j=>btn("edit('"+j.id+"')",(j.lock?'🔒 ':j.manual?'✎ ':'')+(j.offOk?'⚠ OFF · ':'')+nameOf(j.p)+(j.r===combinedRole?' · Bếp/Pha chế':'')+'<small>'+range(j.a,j.b)+'</small>',z.valid.has(j)?(j.r?'p':'k'):'bad'),gap=g=>btn("addGap('"+g.d+"',"+[g.r,g.a,g.b].join(',')+")",'THIẾU '+g.n+' NGƯỜI<small>'+range(g.a,g.b)+'</small>','bad'),jobs=(d,r)=>z.inside.filter(j=>j.d===d&&covers(j,r)).sort((a,b)=>a.a-b.a),rows=[];
 if(view===0){
  let active=S.shifts.filter(t=>ds.some(d=>t.days.includes(weekday(d))));
  let bounds=[...new Set([S.a,S.b,...active.flatMap(t=>[t.a,t.b])])].sort((a,b)=>a-b);
@@ -521,7 +524,7 @@ if(view===0){
     let need=demandAt(d,r,a);
     let list=jobs(d,r).filter(j=>j.a<b&&j.b>a);
     if(!need&&!list.length)continue;
-    let shifts=list.map(j=>btn("edit('"+j.id+"')",(j.lock?'🔒 ':'')+(j.offOk?'⚠ OFF · ':'')+nameOf(j.p)+'<small>'+range(Math.max(a,j.a),Math.min(b,j.b))+'</small>',z.valid.has(j)?(r?'p':'k'):'bad'));
+    let shifts=list.map(j=>btn("edit('"+j.id+"')",(j.lock?'🔒 ':j.manual?'✎ ':'')+(j.offOk?'⚠ OFF · ':'')+nameOf(j.p)+'<small>'+range(Math.max(a,j.a),Math.min(b,j.b))+'</small>',z.valid.has(j)?(r?'p':'k'):'bad'));
     let missing=z.gaps.filter(g=>g.d===d&&g.r===r&&g.a<b&&g.b>a).map(g=>gap({...g,a:Math.max(g.a,a),b:Math.min(g.b,b)}));
     blocks.push('<div class="roleBlock"><b>'+roles[r]+' · cần '+need+'</b>'+shifts.join('')+missing.join('')+'</div>')
    }
@@ -579,6 +582,26 @@ function applyOff(p,field,d,checked){p[field]=(p[field]||[]).filter(x=>x!==d);if
 // Đăng ký OFF vào ngày đã có ca: hỏi giữ ca (đánh dấu ⚠ OFF), bỏ ca hay hủy đăng ký.
 // Ca xếp tay: thêm/sửa bằng tay, khóa, hoặc đã chấm công. Ca tự xếp thì không bao giờ nằm trong ngày OFF.
 const isManual=j=>!!(j.manual||j.lock||j.attendance);
+// Ai lấp được khoảng thiếu người: trống cả khung, trống một phần, hoặc chỉ vướng OFF (vẫn xếp tay được).
+function gapCandidates(d,r,a,b){
+ let ds=dates(),wk=p=>hours(S.jobs.filter(j=>j.p===p.id&&ds.includes(j.d)));
+ return S.p.filter(p=>p.active&&canRole(p,r)).map(p=>{
+  let job={id:'_cand',p:p.id,d,r,a,b},v=violations(job,S.jobs),h=wk(p);
+  if(!v.length)return {p,a,b,kind:'full',v,h};
+  let a2=Math.max(a,p.a),b2=Math.min(b,p.b);
+  if(!p.fixed&&b2-a2>=60&&(a2>a||b2<b)&&!violations({...job,a:a2,b:b2},S.jobs).length)return {p,a:a2,b:b2,kind:'part',v,h};
+  if(v.every(x=>OFF_ISSUES.includes(x)))return {p,a,b,kind:'off',v,h};
+  return {p,a,b,kind:'',v,h}
+ }).sort((x,y)=>['full','part','off',''].indexOf(x.kind)-['full','part','off',''].indexOf(y.kind)||x.h-y.h)
+}
+function candHtml(d,r,a,b){
+ let list=gapCandidates(d,r,a,b),pick=c=>'<button type="button" class="candBtn'+(c.kind==='full'?' primary':'')+'" onclick="pickCand(\''+c.p.id+'\','+c.a+','+c.b+',this)">Chọn</button>';
+ let row=c=>'<li class="cand k-'+(c.kind||'no')+'"><div><b>'+esc(c.p.n)+'</b> · tuần này '+c.h+' giờ<br><small>'+(c.kind==='full'?'Trống cả khung '+range(c.a,c.b):c.kind==='part'?'Chỉ nhận được '+range(c.a,c.b)+' (khung giờ làm '+range(c.p.a,c.p.b)+')':c.kind==='off'?'Đang '+c.v.join(', ')+' · chọn thì thành ca xếp tay ⚠ OFF':esc(why(c,d,a,b)))+'</small></div>'+(c.kind?pick(c):'')+'</li>';
+ return '<div class="cands"><p><b>Gợi ý người thay</b> · '+esc(roles[r]??'')+' '+range(a,b)+' · '+day(d)+'</p>'+(list.length?'<ul>'+list.map(row).join('')+'</ul>':'<p><small>Không có ai làm được vị trí '+esc(roles[r]??'')+'. Thêm kỹ năng trong hồ sơ nhân viên.</small></p>')+(list.length&&!list.some(c=>c.kind==='full'||c.kind==='part')?'<p><small>Không ai còn trống. Có thể chọn người đang OFF (thành ca xếp tay), hoặc để trống khung này.</small></p>':'')+'</div>'
+}
+// Lý do không nhận được, nói rõ giờ làm và ca đang vướng.
+function why(c,d,a,b){return c.v.map(x=>x==='Ngoài khung giờ'?'Chỉ làm '+range(c.p.a,c.p.b):x==='Sai ca cố định'?'Ca cứng '+range(c.p.a,c.p.b):x==='Trùng giờ'?'Đang có ca '+S.jobs.filter(j=>j.p===c.p.id&&base(j.d)+j.a<base(d)+b&&base(d)+a<base(j.d)+j.b).map(j=>roleLabel(j.r)+' '+range(j.a,j.b)).join(', '):x).filter((x,i,all)=>all.indexOf(x)===i).join(' · ')}
+function pickCand(pid,a,b,el){$('ep').value=pid;$('ea').value=fmt(a);$('eb').value=fmt(b);document.querySelectorAll('.cand').forEach(x=>x.classList.remove('picked'));el?.closest('.cand')?.classList.add('picked')}
 function setOff(id,d,checked,late){
  let p=S.p.find(p=>p.id===id),field=late?'lateOff':'off',hit=checked?S.jobs.filter(j=>j.p===id&&j.d===d&&(!late||overlapsLate(j))):[];
  if(!hit.length)return applyOff(p,field,d,checked);
@@ -601,7 +624,7 @@ function modal(html,save,ok='Lưu'){$('form').innerHTML='<form id="editor">'+htm
 function person(id){let p=S.p.find(p=>p.id===id)||{id:uid(),n:'',r:0,active:true,a:S.a,b:S.b,cap:0,week:0,segments:2,off:[]};modal('<h2>Hồ sơ nhân viên</h2>'+input('pn','Tên',p.n,'text','required')+sel('pr','Vị trí làm việc',roleChoices(),p.r)+'<small>Nhân viên Bếp/Pha chế có thể được xếp vào một trong hai vị trí tùy nhu cầu từng khung giờ.</small>'+indices().map(r=>ck('skill'+r,'Có thể đứng '+roles[r],canRole(p,r))).join('')+ck('active','Đã xác nhận làm việc',p.active)+ck('fixed','Ca cứng · tự giữ đúng vị trí chính và nguyên khung giờ',p.fixed)+'<p>Ngày có thể làm trong tuần</p>'+weekChecks('empDay',p.workDays||weekIds)+input('pa','Làm được từ',fmt(p.a),'time','required')+input('pb','Đến',fmt(p.b),'time','required')+input('only','Chỉ khả dụng ngày (để trống nếu thường xuyên)',p.only||'','date')+[['pc','Trần giờ/ngày',p.cap],['pw','Trần giờ/tuần',p.week],['seg','Số đoạn ca tối đa (1 = không ca gãy)',p.segments]].map(([k,n,v])=>input(k,n,v,'number','required min="'+(k==='seg'?1:0)+'"')).join('')+(id?'<button type="button" onclick="removePerson(\''+id+'\')">Xóa nhân viên</button>':''),()=>{let a=tm(val('pa')),b=tm(val('pb'));if(a<S.a&&S.b>1440)a+=1440;if(!weekIds.some(i=>on('empDay'+i))){say('Chọn ít nhất một ngày có thể làm.');return false}Object.assign(p,{n:val('pn'),r:num('pr'),skills:indices().filter(r=>r!==num('pr')&&on('skill'+r)),workDays:weekIds.filter(i=>on('empDay'+i)),fixed:on('fixed'),active:on('active'),a,b:b<=a?b+1440:b,only:val('only'),cap:num('pc'),week:num('pw'),segments:num('seg')});if(!id)S.p.push(p);queueSolve()})}
 function removePerson(id){if(S.jobs.some(j=>j.p===id&&j.attendance))return say('Nhân viên đã có chấm công. Bỏ chọn “Đã xác nhận làm việc” trong hồ sơ để giữ lịch sử lương.');sure('Xóa nhân viên và tất cả ca của người này?','Xóa nhân viên').then(ok=>{if(ok){S.p=S.p.filter(p=>p.id!==id);S.jobs=S.jobs.filter(j=>j.p!==id);dlg.close();render();queueSolve()}})}
 function addGap(d,r,a,b){if(staff)return;edit(null,{d,r,a,b})}
-function edit(id,seed={}){if(staff)return;if(S.jobs.find(j=>j.id===id)?.attendance)return editTime(id);if(!S.p.length)return say('Hãy thêm nhân viên trước.');let j=S.jobs.find(j=>j.id===id)||{id:uid(),p:S.p[0].id,d:focus||S.from,r:0,a:S.a,b:Math.min(S.a+480,S.b),...seed};modal('<h2>'+ (id?'Chỉnh ca':'Thêm ca')+'</h2>'+sel('ep','Nhân viên',S.p.map(p=>[p.id,p.n]),j.p)+sel('er','Vị trí của ca',roles.map((x,i)=>[i,x]),j.r)+input('ed','Ngày kinh doanh',j.d,'date','required')+input('ea','Bắt đầu',fmt(j.a),'time','required')+input('eb','Kết thúc',fmt(j.b),'time','required')+ck('el','Khóa ca khi xếp lại',j.lock)+ck('approved','Duyệt giờ vượt mục tiêu cho ngày công này',j.approved)+(id?'<button type="button" onclick="deleteJob(\''+id+'\')">Xóa ca</button>':''),()=>{let a=tm(val('ea')),b=tm(val('eb'));if(a<S.a&&S.b>1440)a+=1440;if(b<=a)b+=1440;let next={...j,p:val('ep'),r:num('er'),d:val('ed'),a,b,lock:on('el'),approved:on('approved'),manual:true};delete next.offOk;let others=S.jobs.filter(x=>x.id!==id),v=violations(next,others),offs=v.filter(x=>OFF_ISSUES.includes(x)),rest=v.filter(x=>!OFF_ISSUES.includes(x));if(rest.length){say(rest.join('\n'));return false}
+function edit(id,seed={}){if(staff)return;if(S.jobs.find(j=>j.id===id)?.attendance)return editTime(id);if(!S.p.length)return say('Hãy thêm nhân viên trước.');let j=S.jobs.find(j=>j.id===id)||{id:uid(),p:S.p[0].id,d:focus||S.from,r:0,a:S.a,b:Math.min(S.a+480,S.b),...seed};modal('<h2>'+ (id?'Chỉnh ca':'Thêm ca')+'</h2>'+sel('ep','Nhân viên',S.p.map(p=>[p.id,p.n]),j.p)+sel('er','Vị trí của ca',roles.map((x,i)=>[i,x]),j.r)+input('ed','Ngày kinh doanh',j.d,'date','required')+input('ea','Bắt đầu',fmt(j.a),'time','required')+input('eb','Kết thúc',fmt(j.b),'time','required')+ck('el','Khóa ca khi xếp lại',j.lock)+ck('approved','Duyệt giờ vượt mục tiêu cho ngày công này',j.approved)+(id?'<button type="button" onclick="deleteJob(\''+id+'\')">Xóa ca</button>':'')+(!id&&seed.d&&Number.isFinite(seed.b)?candHtml(seed.d,seed.r??0,seed.a,seed.b):''),()=>{let a=tm(val('ea')),b=tm(val('eb'));if(a<S.a&&S.b>1440)a+=1440;if(b<=a)b+=1440;let next={...j,p:val('ep'),r:num('er'),d:val('ed'),a,b,lock:on('el'),approved:on('approved'),manual:true};delete next.offOk;let others=S.jobs.filter(x=>x.id!==id),v=violations(next,others),offs=v.filter(x=>OFF_ISSUES.includes(x)),rest=v.filter(x=>!OFF_ISSUES.includes(x));if(rest.length){say(rest.join('\n'));return false}
  const commit=()=>{for(let x of others.filter(x=>x.d===next.d&&x.p===next.p))x.approved=next.approved;S.jobs=[...others,next];if(next.lock||j.lock)queueSolve()};
  if(offs.length){askOff(next,offs).then(ok=>{if(ok){next.offOk=true;commit()}dlg.close();render();$('msg').textContent=ok?'Đã thêm '+nameOf(next.p)+' vào ca '+range(next.a,next.b)+' ngày '+fullDate(next.d)+' dù đã đăng ký OFF.':'Đã hoàn lại, không thêm ca.'});return false}
  commit()})}
@@ -807,7 +830,7 @@ function zipWorkbook(files){
  return new Blob([...body,...directory,Uint8Array.from([80,75,5,6,0,0,0,0,...le(count,2),...le(count,2),...le(size,4),...le(offset,4),0,0])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
 }
 function exportPayroll(){try{const data=payrollWorkbook();download('TASTING_ChamCong_BangLuong_'+S.from+'_'+S.to+'.xlsx',data,data.type)}catch(e){say(e.message)}}
- function csv(){let z=inspect(S.jobs),rows=[['Ngày kinh doanh','Bộ phận','Nhân viên','Bắt đầu','Ngày kết thúc','Kết thúc','Giờ','Trạng thái','Đã đăng ký OFF'],...z.inside.map(j=>[j.d,roleLabel(j.r),S.p.find(p=>p.id===j.p)?.n,fmt(j.a),shift(j.d,Math.floor(j.b/1440)),fmt(j.b),hours([j]),violations(j,S.jobs).join(', ')||(j.offOk&&offKind(j)?'Xếp dù OFF (đã xác nhận)':j.lock?'Khóa':'Đã xếp'),offKind(j)]),...z.gaps.map(g=>[g.d,roles[g.r],'THIẾU NGƯỜI',fmt(g.a),shift(g.d,Math.floor(g.b/1440)),fmt(g.b),hours([g])*g.n,'Thiếu '+g.n,''])];download('tasting-'+S.from+'.csv','\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')}
+ function csv(){let z=inspect(S.jobs),rows=[['Ngày kinh doanh','Bộ phận','Nhân viên','Bắt đầu','Ngày kết thúc','Kết thúc','Giờ','Trạng thái','Đã đăng ký OFF','Cách xếp'],...z.inside.map(j=>[j.d,roleLabel(j.r),S.p.find(p=>p.id===j.p)?.n,fmt(j.a),shift(j.d,Math.floor(j.b/1440)),fmt(j.b),hours([j]),violations(j,S.jobs).join(', ')||(j.offOk&&offKind(j)?'Xếp dù OFF (đã xác nhận)':j.lock?'Khóa':'Đã xếp'),offKind(j),isManual(j)?'Xếp tay':'Tự xếp']),...z.gaps.map(g=>[g.d,roles[g.r],'THIẾU NGƯỜI',fmt(g.a),shift(g.d,Math.floor(g.b/1440)),fmt(g.b),hours([g])*g.n,'Thiếu '+g.n,'',''])];download('tasting-'+S.from+'.csv','\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')}
 function check(s){const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]+$/.test(x),dt=x=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(base(x))&&date(base(x))===x,n=x=>Number.isFinite(x)&&x>=0,span=x=>n(x.a)&&n(x.b)&&x.a<x.b&&x.b<=2880;if(!((s.version===3||s.version===4)&&dt(s.from)&&dt(s.to)&&s.from<=s.to&&span(s)&&s.days.every(x=>Number.isInteger(x)&&x>=0&&x<=6)&&s.cov.length===2&&s.cov.every(x=>Number.isInteger(x)&&x>=0)&&[15,30].includes(s.step)&&[s.target,s.cap,s.week,s.maxDays].every(n)&&s.p.every(p=>id(p.id)&&typeof p.n==='string'&&Number.isInteger(p.r)&&p.r>=combinedRole&&p.r<(s.roles?.length||2)&&span(p)&&p.off.every(dt)&&(p.lateOff===undefined||Array.isArray(p.lateOff)&&p.lateOff.every(dt))&&(!p.only||dt(p.only))&&[p.cap,p.week,p.segments].every(n))&&s.jobs.every(j=>id(j.id)&&s.p.some(p=>p.id===j.p)&&dt(j.d)&&Number.isInteger(j.r)&&j.r>=combinedRole&&j.r<(s.roles?.length||2)&&span(j))&&[s.p,s.jobs].every(xs=>new Set(xs.map(x=>x.id)).size===xs.length)))throw Error('Dữ liệu không đúng định dạng TASTING V3');validatePlan(s);return s}
 async function restore(el){try{if(!el.files.length)return;let data=check(JSON.parse(await el.files[0].text()));el.value='';if(await sure('Thay lịch hiện tại bằng bản sao lưu?','Khôi phục')){let keepLog=S.log||[];S=upgrade(data);S.log=keepLog;resetTrack();addLog('tay','Khôi phục dữ liệu từ tệp '+el.files[0].name);render();queueSolve()}}catch(e){say('Không thể nhập: '+e.message)}el.value=''}
 // Đồng bộ khi mở bằng link claude.ai: lịch lưu trong kho riêng của người dùng, điện thoại và máy tính cùng thấy.
@@ -843,8 +866,8 @@ function setTab(t){if(t==='lich')view=0;else if(t==='nv')view=1;else if(t==='the
 function teamCards(ds){return S.p.map(p=>'<div class="pCard"><div class="mHead">'+btn("person('"+p.id+"')",esc(p.n)+' · '+roleLabel(p.r)+(p.active?'':' · chưa xác nhận'),'linkBtn')+'</div>'+fixedCell(p)+'<div class="offGrid">'+ds.map(d=>'<div><b>'+day(d)+'</b>'+offCell(p,d)+'</div>').join('')+'</div></div>').join('')}
 // Xuất lịch tuần: ảnh PNG theo khung giờ (giống bảng Lịch theo tuần), theo nhân viên, hoặc CSV.
 const plain=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'');
-function weekTable(pid=''){let z=inspect(S.jobs),ds=dates();return {ds,rows:S.p.filter(p=>p.active&&(!pid||p.id===pid)).map(p=>{let mine=z.inside.filter(j=>j.p===p.id&&ds.includes(j.d)).sort((x,y)=>x.a-y.a);return {id:p.id,n:p.n,h:hours(mine),cells:ds.map(d=>({jobs:mine.filter(j=>j.d===d).map(j=>({t:fmt(j.a)+'–'+fmt(j.b),r:roleLabel(j.r),k:j.r})),off:p.off.includes(d),late:!!p.lateOff?.includes(d)}))}})}}
-const cellText=c=>c.jobs.length?c.jobs.map(x=>x.r+' '+x.t).join(' | ')+(c.late?' (OFF ca gãy)':''):c.off?'OFF':c.late?'OFF ca gãy':'Nghỉ';
+function weekTable(pid=''){let z=inspect(S.jobs),ds=dates();return {ds,rows:S.p.filter(p=>p.active&&(!pid||p.id===pid)).map(p=>{let mine=z.inside.filter(j=>j.p===p.id&&ds.includes(j.d)).sort((x,y)=>x.a-y.a);return {id:p.id,n:p.n,h:hours(mine),cells:ds.map(d=>({jobs:mine.filter(j=>j.d===d).map(j=>({t:fmt(j.a)+'–'+fmt(j.b),r:roleLabel(j.r),k:j.r,man:isManual(j),off:!!j.offOk})),off:p.off.includes(d),late:!!p.lateOff?.includes(d)}))}})}}
+const cellText=c=>c.jobs.length?c.jobs.map(x=>x.r+' '+x.t+(x.man?' (xếp tay'+(x.off?', dù OFF':'')+')':'')).join(' | ')+(c.late?' (OFF ca gãy)':''):c.off?'OFF':c.late?'OFF ca gãy':'Nghỉ';
 // Dữ liệu bảng theo khung giờ: cùng cách chia như tab Lịch theo tuần.
 function boardData(){
  let z=inspect(S.jobs),ds=dates(),active=S.shifts.filter(t=>ds.some(d=>t.days.includes(weekday(d)))),bounds=[...new Set([S.a,S.b,...active.flatMap(t=>[t.a,t.b])])].sort((a,b)=>a-b),rows=[];
@@ -853,7 +876,7 @@ function boardData(){
   let cells=ds.map(d=>indices().map(r=>{
    let need=demandAt(d,r,a),list=z.inside.filter(j=>j.d===d&&covers(j,r)&&j.a<b&&j.b>a).sort((x,y)=>x.a-y.a);
    if(!need&&!list.length)return null;
-   return {role:roles[r],r,need,jobs:list.map(j=>({n:S.p.find(p=>p.id===j.p)?.n||'?',t:range(Math.max(a,j.a),Math.min(b,j.b)),off:!!j.offOk})),gaps:z.gaps.filter(g=>g.d===d&&g.r===r&&g.a<b&&g.b>a).map(g=>({n:g.n,t:range(Math.max(g.a,a),Math.min(g.b,b))}))}
+   return {role:roles[r],r,need,jobs:list.map(j=>({n:S.p.find(p=>p.id===j.p)?.n||'?',t:range(Math.max(a,j.a),Math.min(b,j.b)),off:!!j.offOk,man:isManual(j)})),gaps:z.gaps.filter(g=>g.d===d&&g.r===r&&g.a<b&&g.b>a).map(g=>({n:g.n,t:range(Math.max(g.a,a),Math.min(g.b,b))}))}
   }).filter(Boolean));
   if(cells.some(c=>c.length))rows.push({t:range(a,b),names,cells})
  }
@@ -885,7 +908,7 @@ function paint(W,H,sub,body){
  u.font('700',26);x.fillStyle=IMG.ink;u.fit(imgTitle||'Lịch làm việc · '+fullDate(S.from)+' – '+fullDate(S.to),pad,pad+48,W-pad*2);
  u.font('400',15);x.fillStyle=IMG.muted;u.fit(sub,pad,pad+72,W-pad*2);
  body(u,pad+92);
- u.font('400',12);x.fillStyle=IMG.muted;x.fillText('Xuất lúc '+when(Date.now())+' · Cam: Bếp · Xanh: Pha chế · Đỏ: thiếu người',pad,H-pad+6);
+ u.font('400',12);x.fillStyle=IMG.muted;x.fillText('Xuất lúc '+when(Date.now())+' · Cam: Bếp · Xanh: Pha chế · Đỏ: thiếu người · ✎ xếp tay · ⚠ xếp dù OFF',pad,H-pad+6);
  return new Promise((ok,bad)=>c.toBlob(bl=>bl?ok(bl):bad(Error('trình duyệt không tạo được ảnh')),'image/png'))
 }
 // Ảnh theo khung giờ: hàng là khung giờ, cột là ngày, mỗi ô chia khối theo vị trí.
@@ -908,7 +931,7 @@ function boardImage(B){
    r.cells.forEach((c,i)=>{let X=L+timeW+colW*i+6,w=colW-12,yy=y+cellPad;
     c.forEach(bl=>{u.font('600',12);x.fillStyle=IMG.muted;u.fit(bl.role+' · cần '+bl.need,X,yy+12,w);yy+=lab;
      let fg=bl.r===0?IMG.k:IMG.p,bg=bl.r===0?IMG.kbg:IMG.pbg;
-     bl.jobs.forEach(j=>{u.chip(X,yy,w,chipH,fg,bg);u.font('400',14);x.fillStyle=IMG.ink;u.fit((j.off?'⚠ ':'')+j.n,X+9,yy+16,w-14);u.font('400',12);x.fillStyle=IMG.muted;x.fillText(j.t,X+9,yy+32);yy+=chipH+gap});
+     bl.jobs.forEach(j=>{u.chip(X,yy,w,chipH,fg,bg);u.font('400',14);x.fillStyle=IMG.ink;u.fit((j.off?'⚠ ':'')+(j.man?'✎ ':'')+j.n,X+9,yy+16,w-14);u.font('400',12);x.fillStyle=IMG.muted;x.fillText(j.t,X+9,yy+32);yy+=chipH+gap});
      bl.gaps.forEach(g=>{u.chip(X,yy,w,chipH,IMG.bad,IMG.badbg);u.font('700',13);x.fillStyle=IMG.bad;u.fit('THIẾU '+g.n+' NGƯỜI',X+9,yy+16,w-14);u.font('400',12);x.fillText(g.t,X+9,yy+32);yy+=chipH+gap});
      yy+=blockGap-gap});
    });
@@ -945,7 +968,7 @@ function dayStackImage(B){
      u.font('600',11);x.fillStyle=IMG.muted;u.fit(bl.role+' · cần '+bl.need,X,yy+11,w);yy+=lab;
      let fg=bl.r===0?IMG.k:IMG.p,bg=bl.r===0?IMG.kbg:IMG.pbg;
      const one=(name,time,f,b,bold)=>{u.chip(X,yy,w,chipH,f,b);u.font(bold?'700':'600',14);x.fillStyle=bold?IMG.bad:IMG.ink;u.fit(name,X+9,yy+20,bold?w*0.66:w*0.5);u.font('400',12);x.fillStyle=bold?IMG.bad:IMG.muted;x.textAlign='right';x.fillText(time,X+w-6,yy+20);x.textAlign='left';yy+=chipH+gap};
-     bl.jobs.forEach(j=>one((j.off?'⚠ ':'')+j.n,j.t.replace(' (+1)',''),fg,bg,false));
+     bl.jobs.forEach(j=>one((j.off?'⚠ ':'')+(j.man?'✎ ':'')+j.n,j.t.replace(' (+1)',''),fg,bg,false));
      bl.gaps.forEach(g=>one('THIẾU '+g.n+' NGƯỜI',g.t.replace(' (+1)',''),IMG.bad,IMG.badbg,true));
     });
     y+=h});
@@ -959,7 +982,7 @@ function weekImage(ds,rows,single){
  function cellDraw(u,cl,X,Y,w){
   const x=u.x;
   if(!cl.jobs.length){u.font(cl.off||cl.late?'600':'400',15);x.fillStyle=cl.off||cl.late?IMG.off:IMG.muted;x.fillText(cl.off?'OFF':cl.late?'OFF ca gãy':'Nghỉ',X+6,Y+24);return}
-  cl.jobs.forEach((j,i)=>{let y=Y+i*(pillH+gap),fg=j.k===0?IMG.k:j.k===1?IMG.p:IMG.o,bg=j.k===0?IMG.kbg:j.k===1?IMG.pbg:IMG.obg;u.chip(X,y,w,pillH,fg,bg);u.font('600',15);x.fillStyle=IMG.ink;x.fillText(j.t,X+10,y+18);u.font('400',12);x.fillStyle=IMG.muted;u.fit(j.r,X+10,y+34,w-14)});
+  cl.jobs.forEach((j,i)=>{let y=Y+i*(pillH+gap),fg=j.k===0?IMG.k:j.k===1?IMG.p:IMG.o,bg=j.k===0?IMG.kbg:j.k===1?IMG.pbg:IMG.obg;u.chip(X,y,w,pillH,fg,bg);u.font('600',15);x.fillStyle=IMG.ink;x.fillText(j.t,X+10,y+18);u.font('400',12);x.fillStyle=IMG.muted;u.fit((j.off?'⚠ ':'')+(j.man?'✎ ':'')+j.r,X+10,y+34,w-14)});
   if(cl.late){u.font('600',12);x.fillStyle=IMG.off;x.fillText('OFF ca gãy',X+4,Y+cl.jobs.length*(pillH+gap)+10)}
  }
  if(single){
