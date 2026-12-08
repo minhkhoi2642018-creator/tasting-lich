@@ -465,7 +465,7 @@ if(view===0){
  rows.push(['OFF đăng ký',...ds.map(offText)]);
  if(narrow()){
   // Điện thoại: xem từng ngày, chọn ngày bằng thanh tab.
-  let i=ds.indexOf(focus),tabs='<div class="dayTabs" role="tablist">'+ds.map(d=>{let miss=z.gaps.some(g=>g.d===d);return '<button role="tab" aria-selected="'+(d===focus)+'" aria-pressed="'+(d===focus)+'" onclick="focus=\''+d+'\';render()">'+day(d)+(miss?' <span class="dot" aria-label="thiếu người">●</span>':'')+'</button>'}).join('')+'</div>';
+  let i=ds.indexOf(focus),tabs='<div class="dayTabs" role="tablist">'+ds.map(d=>{let miss=z.gaps.some(g=>g.d===d);return '<button role="tab" aria-selected="'+(d===focus)+'" aria-pressed="'+(d===focus)+'" onclick="pickDay(\''+d+'\')">'+day(d)+(miss?' <span class="dot" aria-label="thiếu người">●</span>':'')+'</button>'}).join('')+'</div>';
   let cards=rows.slice(0,-1).filter(row=>row[i+1]).map(row=>'<div class="mSlot"><div class="mHead">'+row[0]+'</div>'+row[i+1]+'</div>').join('');
   $('board').innerHTML=tabs+'<h3 class="mDay">'+day(focus)+'/'+focus.slice(0,4)+'</h3>'+(cards||'<p>Không có nhu cầu ca trong ngày này.</p>')+'<p class="mOff"><b>OFF đăng ký:</b> '+(offText(focus)||'—')+'</p>'
  }else $('board').innerHTML=table(['Khung giờ',...ds.map(day)],rows)
@@ -760,6 +760,8 @@ function drawShell(){
  let ic={lich:'<path d="M4 6h16v14H4zM4 10h16M9 3v5M15 3v5"/>',nv:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5M16 5.5a3 3 0 0 1 0 5.6M18 14.8c1.7.8 2.7 2.5 3 5.2"/>',xep:'<path d="M4 20 15 9M13 7l4 4M18 3v3M16.5 4.5h3M7 4v2M6 5h2M20 13v2M19 14h2"/>',them:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
  $('mnav').innerHTML=[['lich','Lịch'],['nv','Nhân viên'],['xep','Xếp ca'],['them','Thêm']].map(([k,n])=>'<button data-m="'+k+'" aria-pressed="'+(mtab===k)+'" onclick="setTab(\''+k+'\')"><svg viewBox="0 0 24 24" aria-hidden="true">'+ic[k]+'</svg>'+n+'</button>').join('')
 }
+// Đổi ngày đang xem. Không gán focus=… trong onclick: ở đó "focus" là hàm focus() của chính nút bấm.
+function pickDay(d){focus=d;render()}
 function setTab(t){if(t==='lich')view=0;else if(t==='nv')view=1;else if(t==='them'&&view<2)view=3;mtab=t;render();if(typeof scrollTo==='function')scrollTo(0,0)}
 function teamCards(ds){return S.p.map(p=>'<div class="pCard"><div class="mHead">'+btn("person('"+p.id+"')",esc(p.n)+' · '+roleLabel(p.r)+(p.active?'':' · chưa xác nhận'),'linkBtn')+'</div>'+fixedCell(p)+'<div class="offGrid">'+ds.map(d=>'<div><b>'+day(d)+'</b>'+offCell(p,d)+'</div>').join('')+'</div></div>').join('')}
 // Xuất lịch tuần: ảnh PNG theo khung giờ (giống bảng Lịch theo tuần), theo nhân viên, hoặc CSV.
