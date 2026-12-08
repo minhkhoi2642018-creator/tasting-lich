@@ -214,6 +214,14 @@ dialog input[type=checkbox]{width:20px;height:20px;min-height:0}
 #offAskBtns button{width:100%}
 }
 @media print{header,nav,#mnav,#msgBar,.bar,details,dialog,.noPrint{display:none!important}main{padding:0}main>section{border:0}.scroll{overflow:visible}td,th{padding:3px}td button{font-size:10px}body{background:#fff}@page{size:landscape;margin:8mm}}
+.logBar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}.logBar label{margin:0;min-width:180px}
+.logDay{font-size:14px;margin:14px 0 6px;color:var(--muted,#5b6d6a)}
+.logItem{display:grid;grid-template-columns:48px 112px 1fr;gap:8px;align-items:start;padding:8px 10px;border:1px solid #d6e0dd;border-left:4px solid #7d8a87;border-radius:8px;margin:0 0 6px;background:#fff}
+.logItem.k-tay{border-left-color:#2f8571}.logItem.k-tu{border-left-color:#b07a26}.logItem.k-xuat{border-left-color:#0f3b3a}.logItem.k-he{border-left-color:#a3344c}
+.logTime{font-variant-numeric:tabular-nums;font-weight:600}.logKind{font-size:12px;color:#5b6d6a}.logText{min-width:0;overflow-wrap:anywhere}
+.logText details{margin-top:4px}.logText summary{cursor:pointer;color:#2f8571;font-size:13px}.logText ul{margin:4px 0 0;padding-left:18px;font-size:13px}
+.logEmpty{color:#5b6d6a}
+@media(max-width:700px){.logItem{grid-template-columns:44px 1fr;font-size:13px}.logKind{grid-column:2}.logText{grid-column:1/-1}}
 </style><header class="top"><div class="brand"><b>TASTING</b><span id="topWeek"></span></div><small id="sync"></small></header><div id="msgBar"><span id="msg" role="status"></span></div><main><h1 data-t="xep">Xếp ca tự động</h1><div id="period" data-t="xep"></div><details id="weekPanel" class="noPrint" data-t="xep" open><summary>Chọn tuần xếp lịch</summary><div id="calendar"></div></details><details id="team" data-t="xep"><summary>Đội ngũ, ngày OFF và ca cứng</summary><div id="people"></div></details><details id="staffing" data-t="xep"><summary>Nhu cầu theo ca</summary><div id="demand"></div></details><div class="bar runBar" data-t="xep"><button class="primary" id="generate"></button><button id="helper"></button><button id="publishBtn" hidden onclick="publishSchedule()">Công bố lịch cho nhân viên</button></div><h2 id="resultPeriod" data-t="lich nv them"></h2><div id="mine" data-t="lich nv" hidden></div><div class="cards" id="metrics" data-t="them"></div><div class="bar noPrint" data-t="them"><button onclick="exportWeekForm()">Xuất lịch tuần (ảnh / CSV)</button><button onclick="exportPayroll()">Xuất chấm công và bảng lương (.xlsx)</button></div><nav id="nav" data-t="them"></nav><section data-t="lich nv them"><div class="scroll" id="board"></div></section><details data-t="them"><summary>Kiểm tra lịch và giờ cần duyệt</summary><div id="issues"></div></details><details data-t="them"><summary>Cấu hình lịch và chính sách</summary><div id="settings"></div></details><details data-t="them"><summary>Xuất lịch và sao lưu</summary><div class="bar"><button onclick="exportWeekForm()">Xuất lịch tuần (ảnh / CSV)</button><button onclick="csv()">Xuất CSV</button><button id="printBtn" onclick="print()">In / Lưu PDF</button><button onclick="download('tasting.json',JSON.stringify(S,null,2),'application/json')">Sao lưu JSON</button><label class="fileBtn">Khôi phục JSON<input type="file" accept=".json,application/json" onchange="restore(this)"></label><button onclick="resetSample()">Đặt lại tuần mẫu</button></div><small id="moveHint">Chuyển lịch sang máy khác (máy tính ↔ điện thoại): bấm “Sao lưu JSON”, gửi tệp sang máy kia, mở trang ở đó, vào mục này và chọn “Khôi phục JSON”.</small></details></main><nav id="mnav" aria-label="Chuyển mục"></nav><dialog id="dlg"><div id="form"></div><button onclick="dlg.close()">Đóng</button></dialog><dialog id="offAsk" role="alertdialog" aria-labelledby="offAskTitle" aria-describedby="offAskText"><form method="dialog"><h2 id="offAskTitle" class="off"></h2><p id="offAskText"></p><p class="bar" id="offAskBtns"></p></form></dialog><script>
 'use strict';
 const $=id=>document.getElementById(id); let roles=['Bếp','Pha chế']; const key='tasting.offline.v5', esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), fmt=n=>String(Math.floor(n/60)%24).padStart(2,'0')+':'+String(n%60).padStart(2,'0'), tm=s=>Number(s.slice(0,2))*60+Number(s.slice(3)), base=d=>Date.parse(d+'T00:00:00Z')/60000, date=n=>new Date(n*60000).toISOString().slice(0,10), shift=(d,n)=>date(base(d)+1440*n), uid=()=>Math.random().toString(36).slice(2), range=(a,b)=>fmt(a)+'–'+fmt(b)+(b>=1440?' (+1)':''), day=d=>['CN','T2','T3','T4','T5','T6','T7'][new Date(d+'T12:00Z').getUTCDay()]+' '+d.slice(8)+'/'+d.slice(5,7);
@@ -225,7 +233,7 @@ function segments(js){let sorted=[...js].sort((x,y)=>x.a-y.a),count=0,end=-1;for
 const overlapsLate=j=>j.a<1560&&j.b>1380;
 const OFF_ISSUES=['OFF đăng ký','OFF ca gãy 23:00–02:00'],OFF_LABEL={'OFF đăng ký':'OFF cả ngày','OFF ca gãy 23:00–02:00':'OFF ca gãy (23:00–02:00)'},offIssues=(j,all)=>violations(j,all).filter(x=>OFF_ISSUES.includes(x));
 function violations(j,all){let p=S.p.find(p=>p.id===j.p),v=[];if(!p||!p.active)return ['Nhân viên chưa xác nhận'];let others=all.filter(x=>x!==j&&x.p===j.p),same=others.filter(x=>x.d===j.d),daily=[...same,j],week=others.filter(x=>monday(x.d)===monday(j.d)),start=base(j.d)+j.a,end=base(j.d)+j.b;
-if(p.workDays&&!p.workDays.includes(weekday(j.d)))v.push('Ngoài thứ đã đăng ký');if(p.off.includes(j.d)&&!j.offOk)v.push('OFF đăng ký');if(p.lateOff?.includes(j.d)&&overlapsLate(j)&&!j.offOk)v.push('OFF ca gãy 23:00–02:00');if(p.only&&p.only!==j.d)v.push('Ngoài ngày khả dụng');if(j.r===combinedRole||!canRole(p,j.r)||p.fixed&&p.r!==j.r&&!(p.r===combinedRole&&isCounter(j.r)))v.push('Sai bộ phận');if(j.a<p.a||j.b>p.b||j.a<S.a||j.b>S.b||j.b<=j.a)v.push('Ngoài khung giờ');if(p.fixed&&(j.a!==p.a||j.b!==p.b))v.push('Sai ca cố định');if(hours(daily)>cap(S.cap,p.cap))v.push('Vượt giới hạn ngày');if(hours([...week,j])>cap(S.week,p.week))v.push('Vượt giới hạn tuần');if(new Set([...week,j].map(x=>x.d)).size>S.maxDays)v.push('Vượt số ngày làm/tuần');if(segments(daily)>p.segments)v.push('Vượt số đoạn ca');for(let x of others){let a=base(x.d)+x.a,b=base(x.d)+x.b;if(a<end&&start<b)v.push('Trùng giờ');}return [...new Set(v)]}
+if(p.workDays&&!p.workDays.includes(weekday(j.d)))v.push('Ngoài thứ đã đăng ký');let okOff=j.offOk&&(j.manual||j.lock||j.attendance);if(p.off.includes(j.d)&&!okOff)v.push('OFF đăng ký');if(p.lateOff?.includes(j.d)&&overlapsLate(j)&&!okOff)v.push('OFF ca gãy 23:00–02:00');if(p.only&&p.only!==j.d)v.push('Ngoài ngày khả dụng');if(j.r===combinedRole||!canRole(p,j.r)||p.fixed&&p.r!==j.r&&!(p.r===combinedRole&&isCounter(j.r)))v.push('Sai bộ phận');if(j.a<p.a||j.b>p.b||j.a<S.a||j.b>S.b||j.b<=j.a)v.push('Ngoài khung giờ');if(p.fixed&&(j.a!==p.a||j.b!==p.b))v.push('Sai ca cố định');if(hours(daily)>cap(S.cap,p.cap))v.push('Vượt giới hạn ngày');if(hours([...week,j])>cap(S.week,p.week))v.push('Vượt giới hạn tuần');if(new Set([...week,j].map(x=>x.d)).size>S.maxDays)v.push('Vượt số ngày làm/tuần');if(segments(daily)>p.segments)v.push('Vượt số đoạn ca');for(let x of others){let a=base(x.d)+x.a,b=base(x.d)+x.b;if(a<end&&start<b)v.push('Trùng giờ');}return [...new Set(v)]}
 function inspect(js){let ds=dates(),inside=js.filter(j=>ds.includes(j.d)),errors=[],warnings=[],gaps=[],valid=new Set();for(let j of inside){let v=violations(j,js);if(v.length)errors.push(day(j.d)+' · '+(S.p.find(p=>p.id===j.p)?.n||'?')+' '+range(j.a,j.b)+' · '+v.join(', '));else valid.add(j);if(j.offOk&&offIssues({...j,offOk:false},js).length)warnings.push(day(j.d)+' · '+(S.p.find(p=>p.id===j.p)?.n||'?')+' '+range(j.a,j.b)+' · đã đăng ký OFF, vẫn xếp ca theo xác nhận')}let need=0,missing=0;for(let d of ds){let list=inside.filter(j=>j.d===d);for(let p of S.p){let jobs=list.filter(j=>j.p===p.id),h=hours(jobs);if(h>S.target&&!jobs.every(j=>j.approved))warnings.push(day(d)+' · '+p.n+' '+h+' giờ · cần duyệt');if(p.active&&p.fixed&&(!p.workDays||p.workDays.includes(weekday(d)))&&!p.off.includes(d)&&(!p.only||p.only===d)&&!(p.lateOff?.includes(d)&&overlapsLate(p))&&!jobs.length)warnings.push(day(d)+' · '+p.n+' chưa có ca cố định')}for(let r of indices()){let arr=list.filter(j=>covers(j,r)&&valid.has(j)),points=[...new Set([S.a,S.b,...templates(d).flatMap(t=>[t.a,t.b]),...arr.flatMap(j=>[j.a,j.b])])].sort((a,b)=>a-b);for(let i=1;i<points.length;i++){let a=points[i-1],b=points[i],n=demandAt(d,r,a)-arr.filter(j=>j.a<=a&&j.b>=b).length;need+=demandAt(d,r,a)*(b-a)/60;if(n<=0)continue;missing+=(b-a)*n/60;let last=gaps.at(-1);if(last&&last.d===d&&last.r===r&&last.b===a&&last.n===n)last.b=b;else gaps.push({d,r,a,b,n})}}}return {errors,warnings,gaps,need,missing,inside,valid}}
 
 const indices=()=>roles.map((_,i)=>i);
@@ -271,7 +279,7 @@ function repairLateGaps(js){
  }
 }
 function solve(){
- let ds=dates(),old=S.jobs,keep=old.filter(j=>!ds.includes(j.d)||j.lock||j.offOk),best=keep,score=null;
+ let ds=dates(),old=S.jobs,keep=old.filter(j=>!ds.includes(j.d)||j.lock||j.offOk&&(j.manual||j.attendance)),best=keep,score=null;
  for(let trial=0;trial<12;trial++){
   let js=[...keep];for(let k=0;k<js.length;k++){let j=js[k];if(j.r===combinedRole&&ds.includes(j.d)){let p=S.p.find(x=>x.id===j.p);if(p)js[k]={...j,r:fixedPosition({...p,a:j.a,b:j.b},j.d,js,trial)}}}let order=trial%3===2?[...ds].reverse():ds;
   for(let d of ds)for(let p of S.p.filter(p=>p.active&&p.fixed).sort((a,b)=>Number(a.r===combinedRole)-Number(b.r===combinedRole))){
@@ -295,7 +303,7 @@ function solve(){
      for(let p of S.p.filter(x=>x.active&&!x.fixed&&canRole(x,r))){
       let assignmentRole=r;
       let prev=js.find(x=>!x.lock&&x.d===d&&x.p===p.id&&x.r===assignmentRole&&x.b===a);
-      let j={id:prev?.id||uid(),p:p.id,d,r:assignmentRole,a:prev?.a??a,b},other=prev?js.filter(x=>x!==prev):js;
+      let j={...(prev?.manual?{manual:true}:{}),id:prev?.id||uid(),p:p.id,d,r:assignmentRole,a:prev?.a??a,b},other=prev?js.filter(x=>x!==prev):js;
       if(violations(j,other).length)continue;
       let own=other.filter(x=>x.p===p.id),today=own.filter(x=>x.d===d),h=hours([...today,j]);
       let cost=(prev?-10:0)+(p.r===r?0:S.priority==='Bộ phận chính'?9:3)+(p.skills?.length||0)+hours(own)*(S.priority==='Cân bằng giờ công'?.3:.04)+Math.max(0,h-S.target)*(S.priority==='Giảm tăng ca'?8:2)+(segments([...today,j])-1)*(S.priority==='Giảm ca gãy'?10:2)+(trial?Math.random()*6:0);
@@ -334,8 +342,12 @@ function upgrade(s){
   });
   s.lateTemplateReviewed=true
  }
+ s.log=(Array.isArray(s.log)?s.log:[]).filter(e=>e&&Number.isFinite(e.t)&&typeof e.m==='string').map(e=>({t:e.t,k:['tay','tu','he','xuat'].includes(e.k)?e.k:'he',m:e.m.slice(0,300),d:Array.isArray(e.d)?e.d.filter(x=>typeof x==='string').slice(0,40).map(x=>x.slice(0,200)):[]})).slice(-300);
+ // Luật OFF (12/2026): chỉ ca xếp tay được giữ vào ngày OFF. Dữ liệu cũ chưa phân biệt, nên ca chưa khóa, chưa chấm công bị bỏ dấu giữ.
+ if(!s.offManualOnly){let n=0;for(let j of s.jobs||[])if(j.offOk&&!j.lock&&!j.attendance&&!j.manual){delete j.offOk;n++}s.offManualOnly=true;if(n){migratedOff=n;s.log.push({t:Date.now(),k:'he',m:'Áp dụng luật mới: ngày OFF không tự xếp ca. Bỏ '+n+' ca tự xếp vào ngày OFF, lịch được xếp lại.',d:[]})}}
  delete s.rest;s.version=4;roles=s.roles;return s
 }
+let migratedOff=0;
 const input=(id,label,value,type='text',extra='')=>'<label>'+label+'<input id="'+id+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>',ck=(id,label,on)=>'<label><span><input id="'+id+'" type="checkbox" '+(on?'checked':'')+'> '+label+'</span></label>',val=id=>$(id).value,num=id=>Number(val(id)),on=id=>$(id).checked,opts=(arr,v)=>arr.map(([id,n])=>'<option value="'+esc(id)+'" '+(id==v?'selected':'')+'>'+esc(n)+'</option>').join(''),sel=(id,label,arr,v)=>'<label>'+label+'<select id="'+id+'">'+opts(arr,v)+'</select></label>',btn=(fn,label,cls='')=>'<button class="'+cls+'" onclick="'+fn+'">'+label+'</button>',table=(head,rows)=>'<table><thead><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</tbody></table>',nameOf=id=>esc(S.p.find(p=>p.id===id)?.n||'?');
 const narrow=()=>typeof matchMedia==='function'&&matchMedia('(max-width:700px)').matches;
 const weekIds=[1,2,3,4,5,6,0],weekNames=['CN','T2','T3','T4','T5','T6','T7'];
@@ -426,9 +438,9 @@ function queueSolve(){
 function startSolve(){
  let snapshot=JSON.stringify(S),apply=jobs=>{
   if(JSON.stringify(S)!==snapshot){queueSolve();return}
-  S.jobs=jobs;render();$('msg').textContent=storageWarning||note||'Đã tự xếp theo dữ liệu hiện tại.';note=''
+  S.jobs=jobs;logCause='tu';render();$('msg').textContent=storageWarning||note||'Đã tự xếp theo dữ liệu hiện tại.';note=''
  };
- let fallback=()=>{solve();render();$('msg').textContent=storageWarning||note||'Đã tự xếp theo dữ liệu hiện tại.';note=''};
+ let fallback=()=>{solve();logCause='tu';render();$('msg').textContent=storageWarning||note||'Đã tự xếp theo dữ liệu hiện tại.';note=''};
  try{
   let core=[...document.scripts].find(s=>s.textContent.includes('function solve()')).textContent.split('const input=')[0];
   let blob=new Blob([core,'\nonmessage=e=>{S=e.data;roles=S.roles;solve();postMessage(S.jobs)}'],{type:'text/javascript'});
@@ -437,9 +449,65 @@ function startSolve(){
   w.onerror=()=>{w.terminate();if(w!==solverWorker)return;solverWorker=null;fallback()};w.postMessage(S)
  }catch{fallback()}
 }
+// Nhật ký xử lý: mỗi lần dữ liệu đổi thì so với bản trước và ghi lại từng việc.
+let lastSnap=null,logCause='';
+const LOG_KIND={tay:'Thao tác',tu:'Tự xếp ca',he:'Hệ thống',xuat:'Xuất / công bố'};
+function snapOf(x){let c={...x};delete c.log;return JSON.stringify(c)}
+function addLog(k,m,d=[]){if(staff||!S)return;S.log=S.log||[];S.log.push({t:Date.now(),k,m:String(m).slice(0,300),d:d.slice(0,40).map(x=>String(x).slice(0,200))});if(S.log.length>300)S.log.splice(0,S.log.length-300)}
+function resetTrack(){lastSnap=null}
+function describe(o,n){
+ let out=[],P=id=>(n.p.find(p=>p.id===id)||o.p.find(p=>p.id===id))?.n||'?',J=j=>P(j.p)+' · '+roleLabel(j.r)+' '+range(j.a,j.b)+' '+day(j.d);
+ if(o.from!==n.from||o.to!==n.to)out.push('Đổi kỳ xếp lịch: '+day(o.from)+' – '+day(o.to)+' → '+day(n.from)+' – '+day(n.to));
+ let op=new Map(o.p.map(p=>[p.id,p])),np=new Set(n.p.map(p=>p.id));
+ for(let p of n.p){let q=op.get(p.id);if(!q){out.push('Thêm nhân viên '+p.n);continue}
+  if(q.n!==p.n)out.push('Đổi tên '+q.n+' → '+p.n);
+  for(let [f,t] of [['off','OFF'],['lateOff','OFF ca gãy']]){let a=q[f]||[],b=p[f]||[];for(let d of b)if(!a.includes(d))out.push(p.n+' đăng ký '+t+' '+day(d));for(let d of a)if(!b.includes(d))out.push(p.n+' hủy '+t+' '+day(d))}
+  if(!!q.active!==!!p.active)out.push(p.n+(p.active?': đã xác nhận làm việc':': bỏ xác nhận làm việc'));
+  let strip=x=>{let c={...x};for(let k of ['off','lateOff','n','active'])delete c[k];return JSON.stringify(c)};
+  if(strip(q)!==strip(p))out.push('Sửa hồ sơ '+p.n)}
+ for(let q of o.p)if(!np.has(q.id))out.push('Xóa nhân viên '+q.n);
+ let key=j=>[j.p,j.d,j.r,j.a,j.b,!!j.offOk,!!j.lock,!!j.manual,JSON.stringify(j.attendance||null)].join('|'),oj=new Map(o.jobs.map(j=>[j.id,j])),nj=new Map(n.jobs.map(j=>[j.id,j]));
+ let added=n.jobs.filter(j=>!oj.has(j.id)),gone=o.jobs.filter(j=>!nj.has(j.id));
+ // Bộ xếp có thể tạo lại cùng một ca với mã mới: không tính là thay đổi.
+ for(let i=added.length-1;i>=0;i--){let k=gone.findIndex(q=>key(q)===key(added[i]));if(k>=0){gone.splice(k,1);added.splice(i,1)}}
+ let add=added.map(j=>'Thêm ca '+J(j)+(j.offOk?' (⚠ OFF)':'')),del=gone.map(j=>'Bỏ ca '+J(j)),chg=[];
+ for(let j of n.jobs){let q=oj.get(j.id);if(!q||JSON.stringify(q)===JSON.stringify(j))continue;let w=[];
+  if(q.p!==j.p||q.r!==j.r||q.a!==j.a||q.b!==j.b||q.d!==j.d)w.push(J(q)+' → '+J(j));
+  if(!!q.lock!==!!j.lock)w.push(j.lock?'khóa ca':'mở khóa ca');
+  if(!q.attendance&&j.attendance)w.push(j.attendance.absent?'chấm vắng':'chấm công '+range(j.attendance.start,j.attendance.end));else if(q.attendance&&!j.attendance)w.push('hủy chấm công');else if(JSON.stringify(q.attendance)!==JSON.stringify(j.attendance))w.push('sửa chấm công');
+  if(!!q.offOk!==!!j.offOk)w.push(j.offOk?'giữ dù OFF':'bỏ dấu ⚠ OFF');
+  if(!!q.approved!==!!j.approved)w.push(j.approved?'duyệt giờ vượt mục tiêu':'bỏ duyệt giờ vượt');
+  if(w.length)chg.push('Sửa ca '+P(j.p)+' '+day(j.d)+': '+w.join(', '))}
+ let ot=new Map((o.shifts||[]).map(t=>[t.id,t])),nt=new Set((n.shifts||[]).map(t=>t.id));
+ for(let t of n.shifts||[]){let q=ot.get(t.id);if(!q)out.push('Thêm mẫu ca '+t.n+' '+range(t.a,t.b));else if(JSON.stringify(q)!==JSON.stringify(t))out.push('Sửa mẫu ca '+t.n+' '+range(t.a,t.b))}
+ for(let q of o.shifts||[])if(!nt.has(q.id))out.push('Xóa mẫu ca '+q.n);
+ const CFG={a:'giờ mở cửa',b:'giờ đóng cửa',days:'ngày kinh doanh',target:'giờ mục tiêu/ngày',cap:'giới hạn giờ/ngày',week:'giới hạn giờ/tuần',maxDays:'số ngày tối đa',priority:'ưu tiên xếp ca',step:'bước thời gian',roles:'vị trí',cov:'nhu cầu',holidayRates:'đơn giá ngày lễ',payMonths:'đơn giá lương tháng',weekMonth:'tháng xem tuần'};
+ let cfg=Object.keys(CFG).filter(k=>JSON.stringify(o[k])!==JSON.stringify(n[k])).map(k=>CFG[k]);
+ if(cfg.length)out.push('Đổi cấu hình: '+cfg.join(', '));
+ return {lines:[...out,...add,...del,...chg],add:add.length,del:del.length,chg:chg.length,other:out.length}
+}
+function track(){
+ let now=snapOf(S),cause=logCause;logCause='';
+ if(lastSnap===null||now===lastSnap){lastSnap=now;return}
+ let old;try{old=JSON.parse(lastSnap)}catch{lastSnap=now;return}lastSnap=now;
+ let r=describe(old,S);if(!r.lines.length)return;
+ let k=cause==='tu'?'tu':'tay',m;
+ if(k==='tu')m='Tự xếp ca: '+[r.add&&'thêm '+r.add+' ca',r.del&&'bỏ '+r.del+' ca',r.chg&&'sửa '+r.chg+' ca',r.other&&r.other+' thay đổi khác'].filter(Boolean).join(', ');
+ else m=r.lines[0]+(r.lines.length>1?' (+'+(r.lines.length-1)+' thay đổi)':'');
+ addLog(k,m,r.lines.length>1||k==='tu'?r.lines.slice(0,39).concat(r.lines.length>39?['… và '+(r.lines.length-39)+' thay đổi khác']:[]):[]);
+}
+let logFilter='';
+function logView(){
+ let list=(S.log||[]).filter(e=>!logFilter||e.k===logFilter).slice().reverse(),last='';
+ let items=list.map(e=>{let dt=new Date(e.t),dd=String(dt.getDate()).padStart(2,'0')+'/'+String(dt.getMonth()+1).padStart(2,'0')+'/'+dt.getFullYear(),hh=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0'),head=dd!==last?'<h3 class="logDay">'+dd+'</h3>':'';last=dd;
+  return head+'<div class="logItem k-'+e.k+'"><span class="logTime">'+hh+'</span><span class="logKind">'+LOG_KIND[e.k]+'</span><div class="logText">'+esc(e.m)+(e.d.length?'<details><summary>Chi tiết ('+e.d.length+')</summary><ul>'+e.d.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+'</div></div>'}).join('');
+ return '<h2>Nhật ký xử lý</h2><small>Tự ghi mọi thay đổi: thêm/sửa/bỏ ca, đăng ký OFF, hồ sơ nhân viên, mẫu ca, cấu hình, chấm công, tự xếp ca, xuất tệp và công bố. Giữ 300 mục gần nhất.</small><div class="logBar">'+sel('logFilter','Lọc',[['','Tất cả'],...Object.entries(LOG_KIND)],logFilter)+'<button type="button" onclick="exportLog()">Xuất nhật ký (CSV)</button><button type="button" onclick="clearLog()">Xóa nhật ký</button></div>'+(items||'<p class="logEmpty">Chưa có hoạt động nào.</p>')
+}
+function exportLog(){let rows=[['Thời gian','Loại','Nội dung','Chi tiết'],...(S.log||[]).map(e=>[when(e.t)+'/'+new Date(e.t).getFullYear(),LOG_KIND[e.k],e.m,e.d.join(' | ')])];download('TASTING_Nhat_ky_'+localDay()+'.csv','﻿'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')}
+function clearLog(){sure('Xóa toàn bộ nhật ký xử lý? Lịch và dữ liệu khác giữ nguyên.','Xóa nhật ký').then(ok=>{if(ok){let n=(S.log||[]).length;S.log=[];addLog('he','Đã xóa '+n+' mục nhật ký cũ');render()}})}
 function queueAfterHelper(){let fn=$('helper').onclick;$('helper').onclick=()=>{fn();queueSolve()};$('generate').onclick=scheduleWeek}
 
-function render(){if(staff&&view>1)view=0;if(mtab!=='xep'||staff)mtab=view===0?'lich':view===1?'nv':'them';drawWeeks();showDemand();try{if(!staff)localStorage.setItem(key,JSON.stringify(S))}catch{if(!cloud.ready)storageWarning='Trình duyệt không lưu được dữ liệu. Hãy sao lưu JSON.'}saveCloud();let z=inspect(S.jobs),ds=dates(),offList=z.inside.filter(j=>j.offOk&&offKind(j)).sort((x,y)=>x.d.localeCompare(y.d)||x.a-y.a);if(!ds.includes(focus))focus=ds[0]||'';$('period').textContent=(S.from===monday(S.from)&&S.to===shift(S.from,6)?weekLabel(S.weekMonth&&monthWeeks(S.weekMonth).includes(S.from)?S.weekMonth:S.from.slice(0,7),S.from)+' · ':'')+day(S.from)+' – '+day(S.to)+'/'+S.to.slice(0,4)+' · '+ds.length+' ngày kinh doanh';$('metrics').innerHTML=[[z.need-z.missing+' / '+z.need,'Giờ phủ vị trí / nhu cầu'],[z.missing+' giờ','Thiếu người'],[z.warnings.filter(x=>x.includes('cần duyệt')).length,'Ngày công cần duyệt'],[offList.length,'<a href="#" onclick="view=5;render();return false">Ca xếp dù OFF</a>']].map(([v,n])=>'<div><strong>'+v+'</strong>'+n+'</div>').join('');$('msg').textContent=staff?note:storageWarning;$('helper').hidden=!S.p.some(p=>p.id==='p5');$('helper').textContent=S.p.find(p=>p.id==='p5')?.active?'Hủy xác nhận hỗ trợ':'Xác nhận hỗ trợ Chủ nhật';showMine(z,ds);drawShell();$('nav').innerHTML=['Lịch theo tuần','Theo nhân viên','Timeline ngày','Thống kê','Chấm công & lương tháng','⚠ Ca xếp dù OFF ('+offList.length+')'].slice(0,staff?2:6).map((n,i)=>'<button aria-pressed="'+(i===view)+'" onclick="view='+i+';render()">'+n+'</button>').join('');
+function render(){if(!staff)track();if(migratedOff&&!staff){migratedOff=0;setTimeout(queueSolve,0)}if(staff&&view>1)view=0;if(mtab!=='xep'||staff)mtab=view===0?'lich':view===1?'nv':'them';drawWeeks();showDemand();try{if(!staff)localStorage.setItem(key,JSON.stringify(S))}catch{if(!cloud.ready)storageWarning='Trình duyệt không lưu được dữ liệu. Hãy sao lưu JSON.'}saveCloud();let z=inspect(S.jobs),ds=dates(),offList=z.inside.filter(j=>j.offOk&&offKind(j)).sort((x,y)=>x.d.localeCompare(y.d)||x.a-y.a);if(!ds.includes(focus))focus=ds[0]||'';$('period').textContent=(S.from===monday(S.from)&&S.to===shift(S.from,6)?weekLabel(S.weekMonth&&monthWeeks(S.weekMonth).includes(S.from)?S.weekMonth:S.from.slice(0,7),S.from)+' · ':'')+day(S.from)+' – '+day(S.to)+'/'+S.to.slice(0,4)+' · '+ds.length+' ngày kinh doanh';$('metrics').innerHTML=[[z.need-z.missing+' / '+z.need,'Giờ phủ vị trí / nhu cầu'],[z.missing+' giờ','Thiếu người'],[z.warnings.filter(x=>x.includes('cần duyệt')).length,'Ngày công cần duyệt'],[offList.length,'<a href="#" onclick="view=5;render();return false">Ca xếp dù OFF</a>']].map(([v,n])=>'<div><strong>'+v+'</strong>'+n+'</div>').join('');$('msg').textContent=staff?note:storageWarning;$('helper').hidden=!S.p.some(p=>p.id==='p5');$('helper').textContent=S.p.find(p=>p.id==='p5')?.active?'Hủy xác nhận hỗ trợ':'Xác nhận hỗ trợ Chủ nhật';showMine(z,ds);drawShell();$('nav').innerHTML=['Lịch theo tuần','Theo nhân viên','Timeline ngày','Thống kê','Chấm công & lương tháng','⚠ Ca xếp dù OFF ('+offList.length+')','Nhật ký ('+(S.log||[]).length+')'].slice(0,staff?2:7).map((n,i)=>'<button aria-pressed="'+(i===view)+'" onclick="view='+i+';render()">'+n+'</button>').join('');
 let chip=j=>btn("edit('"+j.id+"')",(j.lock?'🔒 ':'')+(j.offOk?'⚠ OFF · ':'')+nameOf(j.p)+(j.r===combinedRole?' · Bếp/Pha chế':'')+'<small>'+range(j.a,j.b)+'</small>',z.valid.has(j)?(j.r?'p':'k'):'bad'),gap=g=>btn("addGap('"+g.d+"',"+[g.r,g.a,g.b].join(',')+")",'THIẾU '+g.n+' NGƯỜI<small>'+range(g.a,g.b)+'</small>','bad'),jobs=(d,r)=>z.inside.filter(j=>j.d===d&&covers(j,r)).sort((a,b)=>a.a-b.a),rows=[];
 if(view===0){
  let active=S.shifts.filter(t=>ds.some(d=>t.days.includes(weekday(d))));
@@ -473,7 +541,8 @@ if(view===0){
 if(view===1){let ps=S.p.filter(p=>p.active),wk=p=>hours(z.inside.filter(j=>j.p===p.id&&ds.includes(j.d))),cell=(p,d)=>{let list=z.inside.filter(j=>j.p===p.id&&j.d===d).sort((x,y)=>x.a-y.a);return list.length?list.map(j=>btn("edit('"+j.id+"')",roleLabel(j.r)+' '+range(j.a,j.b),j.r?'p':'k')).join('')+'<small>'+hours(list)+' giờ</small>':p.off.includes(d)?'<b class="off">OFF đăng ký</b>':p.only&&p.only!==d?'<span class="muted">—</span>':'<span class="muted">Nghỉ bổ sung</span>'},head='<div class="bar xHead"><button class="xBtn primary" onclick="exportWeekForm()">Xuất lịch tuần</button><small>Ảnh theo khung giờ hoặc theo nhân viên, hoặc CSV.</small></div>';$('board').innerHTML=head+(narrow()?ps.map(p=>'<div class="pCard"><div class="mHead"><b>'+esc(p.n)+'</b><span>'+wk(p)+' giờ</span></div>'+ds.map(d=>'<div class="pDay"><span>'+day(d)+'</span><div>'+cell(p,d)+'</div></div>').join('')+'</div>').join(''):table(['Nhân viên',...ds.map(day)],ps.map(p=>[esc(p.n)+'<small>'+wk(p)+' giờ</small>',...ds.map(d=>cell(p,d))])))}
 if(view===2){let pts=[...new Set([S.a,S.b,...z.inside.filter(j=>j.d===focus).flatMap(j=>[j.a,j.b])])].sort((a,b)=>a-b);$('board').innerHTML=sel('focusDay','Ngày kinh doanh',ds.map(d=>[d,day(d)]),focus)+table(['Thời gian',...roles],pts.slice(1).map((b,i)=>[range(pts[i],b),...indices().map(r=>jobs(focus,r).filter(j=>j.a<=pts[i]&&j.b>=b).map(chip).join('')+z.gaps.filter(g=>g.d===focus&&g.r===r&&g.a<=pts[i]&&g.b>=b).map(gap).join(''))]));$('focusDay').onchange=()=>{focus=val('focusDay');render()}}
 if(view===4)attendanceView();
-if(view===5)$('board').innerHTML='<h2>Ca xếp dù đã đăng ký OFF</h2><small>Các ca đã bấm “Tiếp tục” hoặc “Giữ ca”. Chủ quán duyệt lại tại đây.</small>'+(offList.length&&narrow()?offList.map(j=>'<div class="mSlot"><div class="mHead"><b>'+day(j.d)+' · '+nameOf(j.p)+'</b><span>'+esc(roleLabel(j.r))+'</span></div><p>'+range(j.a,j.b)+' · '+hours([j])+' giờ<br><b class="off">'+offKind(j)+'</b></p><div class="bar">'+btn("edit('"+j.id+"')",'Sửa ca')+btn("dropJob('"+j.id+"')",'Bỏ ca')+'</div></div>').join(''):offList.length?table(['Ngày','Nhân viên','Vị trí','Giờ','Loại OFF đã đăng ký','Thao tác'],offList.map(j=>[day(j.d),nameOf(j.p),esc(roleLabel(j.r)),range(j.a,j.b)+'<small>'+hours([j])+' giờ</small>','<b class="off">'+offKind(j)+'</b>',btn("edit('"+j.id+"')",'Sửa ca')+btn("dropJob('"+j.id+"')",'Bỏ ca')])):'<p>Không có ca nào xếp vào ngày nhân viên đã đăng ký OFF.</p>');
+if(view===6){$('board').innerHTML=logView();$('logFilter').onchange=e=>{logFilter=e.target.value;render()}}
+if(view===5)$('board').innerHTML='<h2>Ca xếp dù đã đăng ký OFF</h2><small>Chỉ ca xếp tay mới được giữ vào ngày OFF (đã bấm “Tiếp tục” hoặc “Giữ ca xếp tay”). Bộ tự xếp không bao giờ xếp vào ngày OFF.</small>'+(offList.length&&narrow()?offList.map(j=>'<div class="mSlot"><div class="mHead"><b>'+day(j.d)+' · '+nameOf(j.p)+'</b><span>'+esc(roleLabel(j.r))+'</span></div><p>'+range(j.a,j.b)+' · '+hours([j])+' giờ<br><b class="off">'+offKind(j)+'</b></p><div class="bar">'+btn("edit('"+j.id+"')",'Sửa ca')+btn("dropJob('"+j.id+"')",'Bỏ ca')+'</div></div>').join(''):offList.length?table(['Ngày','Nhân viên','Vị trí','Giờ','Loại OFF đã đăng ký','Thao tác'],offList.map(j=>[day(j.d),nameOf(j.p),esc(roleLabel(j.r)),range(j.a,j.b)+'<small>'+hours([j])+' giờ</small>','<b class="off">'+offKind(j)+'</b>',btn("edit('"+j.id+"')",'Sửa ca')+btn("dropJob('"+j.id+"')",'Bỏ ca')])):'<p>Không có ca nào xếp vào ngày nhân viên đã đăng ký OFF.</p>');
 if(view===3){let weeks=[...new Set(ds.map(monday))];$('board').innerHTML=weeks.map(w=>'<h2>Tuần '+day(w)+'</h2>'+table(['Nhân viên',...roles.map(n=>n+' (h)'),...(S.jobs.some(j=>j.r===combinedRole)?['Chưa tách vị trí (h)']:[]),'Tổng (h)','Ca gãy (ngày)','Giờ vượt mục tiêu','OFF đăng ký','Nghỉ chuyển ca ngắn nhất'],S.p.filter(p=>p.active).map(p=>{let wd=ds.filter(d=>monday(d)===w),js=[...z.valid].filter(j=>j.p===p.id&&wd.includes(j.d)),days=wd.map(d=>js.filter(j=>j.d===d)),rest=[];for(let j of js){let prev=S.jobs.filter(x=>x.p===p.id&&x.d<j.d).map(x=>base(x.d)+x.b);if(prev.length)rest.push((base(j.d)+j.a-Math.max(...prev))/60)}return [esc(p.n),...[...indices(),...(S.jobs.some(j=>j.r===combinedRole)?[combinedRole]:[])].map(r=>hours(js.filter(j=>j.r===r))),hours(js),days.filter(s=>segments(s)>1).length,days.reduce((s,l)=>s+Math.max(0,hours(l)-S.target),0),wd.filter(d=>p.off.includes(d)).length,rest.length?Math.min(...rest)+' giờ':'—']}))).join('')}
 $('issues').innerHTML=z.errors.map(x=>'<p class="bad">'+esc(x)+'</p>').join('')+z.gaps.map(g=>{let reasons=S.p.filter(p=>p.active).map(p=>{let j={...g,p:p.id};return esc(p.n)+': '+esc(violations(j,S.jobs).join(', ')||'có thể thử điều chỉnh ca')});return '<p class="bad">'+day(g.d)+' · '+roles[g.r]+' '+range(g.a,g.b)+' · thiếu '+g.n+' người. Cần bố trí hỗ trợ.</p><small>'+reasons.join(' · ')+'</small>'}).join('')+z.warnings.map(x=>'<p class="warn">'+esc(x)+'</p>').join('')+(z.missing||z.errors.length?'':'<p>Đã phủ đủ các vị trí trong khoảng đã chọn.</p>')+'<p class="muted">Giờ công chưa trừ nghỉ giữa ca.</p>';
 $('settings').innerHTML='<form id="cfg">'+input('df','Từ ngày',S.from,'date','required')+input('dt','Đến ngày',S.to,'date','required')+input('oa','Mở cửa',fmt(S.a),'time','required')+input('ob','Đóng cửa',fmt(S.b),'time','required')+'<p>'+['CN','T2','T3','T4','T5','T6','T7'].map((n,i)=>ck('wd'+i,n,S.days.includes(i))).join('')+'</p>'+[['target','Mục tiêu giờ/ngày',S.target],['cap','Trần giờ/ngày',S.cap],['week','Trần giờ/tuần',S.week],['maxDays','Số ngày làm tối đa/tuần',S.maxDays]].map(([k,n,v])=>input(k,n,v,'number','required min="0" step="'+(['rest','target','cap','week'].includes(k)?'0.25':'1')+'"')).join('')+sel('step','Bước xếp ca (phút)',[[15,15],[30,30]],S.step)+sel('priority','Ưu tiên',['Cân bằng giờ công','Giảm ca gãy','Giảm tăng ca','Bộ phận chính'].map(x=>[x,x]),S.priority)+'<p>Trần giờ bằng 0 nghĩa là không giới hạn.</p><button>Lưu cấu hình</button></form>';$('cfg').onsubmit=e=>{e.preventDefault();let ds=[0,1,2,3,4,5,6].filter(i=>on('wd'+i));if(val('df')>val('dt')||!ds.length||num('maxDays')>7)return say('Kiểm tra khoảng ngày, ngày mở cửa và số ngày làm tối đa.');let a=tm(val('oa')),b=tm(val('ob'));if(S.shifts.some(t=>t.a<a||t.b>(b<=a?b+1440:b)))return say('Sửa khung ca nằm ngoài giờ mở cửa trước.');Object.assign(S,{from:val('df'),to:val('dt'),days:ds,a,b:b<=a?b+1440:b,target:num('target'),cap:num('cap'),week:num('week'),maxDays:num('maxDays'),step:num('step'),priority:val('priority')});render();queueSolve()};
@@ -508,15 +577,23 @@ function offCell(p,d){
 }
 function applyOff(p,field,d,checked){p[field]=(p[field]||[]).filter(x=>x!==d);if(checked)p[field].push(d);render();queueSolve()}
 // Đăng ký OFF vào ngày đã có ca: hỏi giữ ca (đánh dấu ⚠ OFF), bỏ ca hay hủy đăng ký.
+// Ca xếp tay: thêm/sửa bằng tay, khóa, hoặc đã chấm công. Ca tự xếp thì không bao giờ nằm trong ngày OFF.
+const isManual=j=>!!(j.manual||j.lock||j.attendance);
 function setOff(id,d,checked,late){
  let p=S.p.find(p=>p.id===id),field=late?'lateOff':'off',hit=checked?S.jobs.filter(j=>j.p===id&&j.d===d&&(!late||overlapsLate(j))):[];
  if(!hit.length)return applyOff(p,field,d,checked);
- let paid=hit.filter(j=>j.attendance);
- return ask('Ngày này đã có ca','<b>'+esc(p.n)+'</b> đã có '+hit.length+' ca vào '+day(d)+'/'+d.slice(0,4)+': '+hit.map(j=>esc(roleLabel(j.r))+' '+range(j.a,j.b)+(j.lock?' 🔒':'')).join(', ')+'.<br>Đăng ký <b>'+(late?'OFF ca gãy (23:00–02:00)':'OFF cả ngày')+'</b> rồi giữ hay bỏ các ca này?'+(paid.length?'<small>'+paid.length+' ca đã chấm công luôn được giữ.</small>':''),[['cancel','Hủy, không đăng ký OFF'],['drop','Bỏ ca'],['keep','Giữ ca (đánh dấu ⚠ OFF)','primary']]).then(v=>{
+ let auto=hit.filter(j=>!isManual(j)),man=hit.filter(isManual),paid=man.filter(j=>j.attendance),label=late?'OFF ca gãy (23:00–02:00)':'OFF cả ngày';
+ const finish=keepMan=>{
+  S.jobs=S.jobs.filter(j=>!auto.includes(j)&&(keepMan||!man.includes(j)||j.attendance));
+  for(let j of keepMan?man:paid)j.offOk=true;
+  let kept=keepMan?man.length:paid.length;
+  note='Đã đăng ký '+label+' cho '+p.n+(auto.length?', bỏ '+auto.length+' ca tự xếp':'')+(man.length-kept?', bỏ '+(man.length-kept)+' ca xếp tay':'')+(kept?', giữ '+kept+' ca xếp tay có dấu ⚠ OFF':'')+'. Lịch đã xếp lại.';
+  applyOff(p,field,d,checked);$('msg').textContent=note
+ };
+ if(!man.length){finish(false);return Promise.resolve('drop')}
+ return ask('Ngày này có ca xếp tay','<b>'+esc(p.n)+'</b> có '+man.length+' ca xếp tay vào '+day(d)+'/'+d.slice(0,4)+': '+man.map(j=>esc(roleLabel(j.r))+' '+range(j.a,j.b)+(j.lock?' 🔒':'')).join(', ')+'.'+(auto.length?'<br>'+auto.length+' ca tự xếp trong ngày sẽ được bỏ.':'')+'<br>Đăng ký <b>'+label+'</b> rồi giữ hay bỏ ca xếp tay?'+(paid.length?'<small>'+paid.length+' ca đã chấm công luôn được giữ.</small>':''),[['cancel','Hủy, không đăng ký OFF'],['drop','Bỏ cả ca xếp tay'],['keep','Giữ ca xếp tay (⚠ OFF)','primary']]).then(v=>{
   if(v!=='keep'&&v!=='drop'){render();return v}
-  if(v==='drop')S.jobs=S.jobs.filter(j=>!hit.includes(j)||j.attendance);
-  for(let j of v==='keep'?hit:paid)j.offOk=true;
-  note=v==='keep'?'Đã đăng ký OFF cho '+p.n+', giữ '+hit.length+' ca có dấu ⚠ OFF.':'Đã đăng ký OFF cho '+p.n+' và bỏ '+(hit.length-paid.length)+' ca, lịch đã xếp lại.';applyOff(p,field,d,checked);$('msg').textContent=note;return v
+  finish(v==='keep');return v
  })
 }
 const toggleOff=(id,d,v)=>setOff(id,d,v,false),toggleLateOff=(id,d,v)=>setOff(id,d,v,true);
@@ -524,7 +601,7 @@ function modal(html,save,ok='Lưu'){$('form').innerHTML='<form id="editor">'+htm
 function person(id){let p=S.p.find(p=>p.id===id)||{id:uid(),n:'',r:0,active:true,a:S.a,b:S.b,cap:0,week:0,segments:2,off:[]};modal('<h2>Hồ sơ nhân viên</h2>'+input('pn','Tên',p.n,'text','required')+sel('pr','Vị trí làm việc',roleChoices(),p.r)+'<small>Nhân viên Bếp/Pha chế có thể được xếp vào một trong hai vị trí tùy nhu cầu từng khung giờ.</small>'+indices().map(r=>ck('skill'+r,'Có thể đứng '+roles[r],canRole(p,r))).join('')+ck('active','Đã xác nhận làm việc',p.active)+ck('fixed','Ca cứng · tự giữ đúng vị trí chính và nguyên khung giờ',p.fixed)+'<p>Ngày có thể làm trong tuần</p>'+weekChecks('empDay',p.workDays||weekIds)+input('pa','Làm được từ',fmt(p.a),'time','required')+input('pb','Đến',fmt(p.b),'time','required')+input('only','Chỉ khả dụng ngày (để trống nếu thường xuyên)',p.only||'','date')+[['pc','Trần giờ/ngày',p.cap],['pw','Trần giờ/tuần',p.week],['seg','Số đoạn ca tối đa (1 = không ca gãy)',p.segments]].map(([k,n,v])=>input(k,n,v,'number','required min="'+(k==='seg'?1:0)+'"')).join('')+(id?'<button type="button" onclick="removePerson(\''+id+'\')">Xóa nhân viên</button>':''),()=>{let a=tm(val('pa')),b=tm(val('pb'));if(a<S.a&&S.b>1440)a+=1440;if(!weekIds.some(i=>on('empDay'+i))){say('Chọn ít nhất một ngày có thể làm.');return false}Object.assign(p,{n:val('pn'),r:num('pr'),skills:indices().filter(r=>r!==num('pr')&&on('skill'+r)),workDays:weekIds.filter(i=>on('empDay'+i)),fixed:on('fixed'),active:on('active'),a,b:b<=a?b+1440:b,only:val('only'),cap:num('pc'),week:num('pw'),segments:num('seg')});if(!id)S.p.push(p);queueSolve()})}
 function removePerson(id){if(S.jobs.some(j=>j.p===id&&j.attendance))return say('Nhân viên đã có chấm công. Bỏ chọn “Đã xác nhận làm việc” trong hồ sơ để giữ lịch sử lương.');sure('Xóa nhân viên và tất cả ca của người này?','Xóa nhân viên').then(ok=>{if(ok){S.p=S.p.filter(p=>p.id!==id);S.jobs=S.jobs.filter(j=>j.p!==id);dlg.close();render();queueSolve()}})}
 function addGap(d,r,a,b){if(staff)return;edit(null,{d,r,a,b})}
-function edit(id,seed={}){if(staff)return;if(S.jobs.find(j=>j.id===id)?.attendance)return editTime(id);if(!S.p.length)return say('Hãy thêm nhân viên trước.');let j=S.jobs.find(j=>j.id===id)||{id:uid(),p:S.p[0].id,d:focus||S.from,r:0,a:S.a,b:Math.min(S.a+480,S.b),...seed};modal('<h2>'+ (id?'Chỉnh ca':'Thêm ca')+'</h2>'+sel('ep','Nhân viên',S.p.map(p=>[p.id,p.n]),j.p)+sel('er','Vị trí của ca',roles.map((x,i)=>[i,x]),j.r)+input('ed','Ngày kinh doanh',j.d,'date','required')+input('ea','Bắt đầu',fmt(j.a),'time','required')+input('eb','Kết thúc',fmt(j.b),'time','required')+ck('el','Khóa ca khi xếp lại',j.lock)+ck('approved','Duyệt giờ vượt mục tiêu cho ngày công này',j.approved)+(id?'<button type="button" onclick="deleteJob(\''+id+'\')">Xóa ca</button>':''),()=>{let a=tm(val('ea')),b=tm(val('eb'));if(a<S.a&&S.b>1440)a+=1440;if(b<=a)b+=1440;let next={...j,p:val('ep'),r:num('er'),d:val('ed'),a,b,lock:on('el'),approved:on('approved')};delete next.offOk;let others=S.jobs.filter(x=>x.id!==id),v=violations(next,others),offs=v.filter(x=>OFF_ISSUES.includes(x)),rest=v.filter(x=>!OFF_ISSUES.includes(x));if(rest.length){say(rest.join('\n'));return false}
+function edit(id,seed={}){if(staff)return;if(S.jobs.find(j=>j.id===id)?.attendance)return editTime(id);if(!S.p.length)return say('Hãy thêm nhân viên trước.');let j=S.jobs.find(j=>j.id===id)||{id:uid(),p:S.p[0].id,d:focus||S.from,r:0,a:S.a,b:Math.min(S.a+480,S.b),...seed};modal('<h2>'+ (id?'Chỉnh ca':'Thêm ca')+'</h2>'+sel('ep','Nhân viên',S.p.map(p=>[p.id,p.n]),j.p)+sel('er','Vị trí của ca',roles.map((x,i)=>[i,x]),j.r)+input('ed','Ngày kinh doanh',j.d,'date','required')+input('ea','Bắt đầu',fmt(j.a),'time','required')+input('eb','Kết thúc',fmt(j.b),'time','required')+ck('el','Khóa ca khi xếp lại',j.lock)+ck('approved','Duyệt giờ vượt mục tiêu cho ngày công này',j.approved)+(id?'<button type="button" onclick="deleteJob(\''+id+'\')">Xóa ca</button>':''),()=>{let a=tm(val('ea')),b=tm(val('eb'));if(a<S.a&&S.b>1440)a+=1440;if(b<=a)b+=1440;let next={...j,p:val('ep'),r:num('er'),d:val('ed'),a,b,lock:on('el'),approved:on('approved'),manual:true};delete next.offOk;let others=S.jobs.filter(x=>x.id!==id),v=violations(next,others),offs=v.filter(x=>OFF_ISSUES.includes(x)),rest=v.filter(x=>!OFF_ISSUES.includes(x));if(rest.length){say(rest.join('\n'));return false}
  const commit=()=>{for(let x of others.filter(x=>x.d===next.d&&x.p===next.p))x.approved=next.approved;S.jobs=[...others,next];if(next.lock||j.lock)queueSolve()};
  if(offs.length){askOff(next,offs).then(ok=>{if(ok){next.offOk=true;commit()}dlg.close();render();$('msg').textContent=ok?'Đã thêm '+nameOf(next.p)+' vào ca '+range(next.a,next.b)+' ngày '+fullDate(next.d)+' dù đã đăng ký OFF.':'Đã hoàn lại, không thêm ca.'});return false}
  commit()})}
@@ -536,12 +613,12 @@ function deleteJob(id){sure('Xóa ca này?','Xóa ca').then(ok=>{if(ok){S.jobs=S
 // Hộp thông báo và xác nhận vẽ trong trang (trang trên claude.ai chặn alert/confirm).
 function say(msg){return ask('Thông báo',esc(msg).replace(/\n/g,'<br>'),[['ok','Đã hiểu','primary']])}
 function sure(msg,yes='Đồng ý'){return ask('Xác nhận',esc(msg),[['no','Không'],['yes',yes,'primary']]).then(v=>v==='yes')}
-function resetSample(){sure('Thay toàn bộ dữ liệu bằng tuần mẫu?','Đặt lại').then(ok=>{if(ok){S=upgrade(sample());render();queueSolve()}})}
+function resetSample(){sure('Thay toàn bộ dữ liệu bằng tuần mẫu?','Đặt lại').then(ok=>{if(ok){let keepLog=S.log||[];S=upgrade(sample());S.log=keepLog;resetTrack();addLog('tay','Đặt lại toàn bộ dữ liệu bằng tuần mẫu');render();queueSolve()}})}
 $('helper').onclick=()=>{let p=S.p.find(p=>p.id==='p5');p.active=!p.active;if(!p.active)S.jobs=S.jobs.filter(j=>j.p!==p.id||j.attendance);else{let j={id:uid(),p:p.id,r:p.r===combinedRole?1:p.r,d:p.only,a:p.a,b:p.b};if(j.d&&dates().includes(j.d)&&!violations(j,S.jobs).length&&!S.jobs.some(x=>x.d===j.d&&x.r===j.r&&x.a<j.b&&x.b>j.a))S.jobs.push(j)}render()};queueAfterHelper();
 // Trên claude.ai tải tệp phải qua khả năng `downloads`; mở file trực tiếp thì tải như cũ.
 const inArtifact=typeof window!=='undefined'&&typeof window.claude?.use==='function';
 let saver=null;
-async function download(file,data,type){
+async function download(file,data,type){if(!/^TASTING_Nhat_ky/.test(file))addLog('xuat','Xuất tệp '+file);
  if(inArtifact){
   saver??=await claude.use('downloads');
   if(!saver)return say('Trang này chưa được phép lưu tệp. Hãy mở bằng file HTML trên máy tính để xuất.');
@@ -732,7 +809,7 @@ function zipWorkbook(files){
 function exportPayroll(){try{const data=payrollWorkbook();download('TASTING_ChamCong_BangLuong_'+S.from+'_'+S.to+'.xlsx',data,data.type)}catch(e){say(e.message)}}
  function csv(){let z=inspect(S.jobs),rows=[['Ngày kinh doanh','Bộ phận','Nhân viên','Bắt đầu','Ngày kết thúc','Kết thúc','Giờ','Trạng thái','Đã đăng ký OFF'],...z.inside.map(j=>[j.d,roleLabel(j.r),S.p.find(p=>p.id===j.p)?.n,fmt(j.a),shift(j.d,Math.floor(j.b/1440)),fmt(j.b),hours([j]),violations(j,S.jobs).join(', ')||(j.offOk&&offKind(j)?'Xếp dù OFF (đã xác nhận)':j.lock?'Khóa':'Đã xếp'),offKind(j)]),...z.gaps.map(g=>[g.d,roles[g.r],'THIẾU NGƯỜI',fmt(g.a),shift(g.d,Math.floor(g.b/1440)),fmt(g.b),hours([g])*g.n,'Thiếu '+g.n,''])];download('tasting-'+S.from+'.csv','\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')}
 function check(s){const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]+$/.test(x),dt=x=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(base(x))&&date(base(x))===x,n=x=>Number.isFinite(x)&&x>=0,span=x=>n(x.a)&&n(x.b)&&x.a<x.b&&x.b<=2880;if(!((s.version===3||s.version===4)&&dt(s.from)&&dt(s.to)&&s.from<=s.to&&span(s)&&s.days.every(x=>Number.isInteger(x)&&x>=0&&x<=6)&&s.cov.length===2&&s.cov.every(x=>Number.isInteger(x)&&x>=0)&&[15,30].includes(s.step)&&[s.target,s.cap,s.week,s.maxDays].every(n)&&s.p.every(p=>id(p.id)&&typeof p.n==='string'&&Number.isInteger(p.r)&&p.r>=combinedRole&&p.r<(s.roles?.length||2)&&span(p)&&p.off.every(dt)&&(p.lateOff===undefined||Array.isArray(p.lateOff)&&p.lateOff.every(dt))&&(!p.only||dt(p.only))&&[p.cap,p.week,p.segments].every(n))&&s.jobs.every(j=>id(j.id)&&s.p.some(p=>p.id===j.p)&&dt(j.d)&&Number.isInteger(j.r)&&j.r>=combinedRole&&j.r<(s.roles?.length||2)&&span(j))&&[s.p,s.jobs].every(xs=>new Set(xs.map(x=>x.id)).size===xs.length)))throw Error('Dữ liệu không đúng định dạng TASTING V3');validatePlan(s);return s}
-async function restore(el){try{if(!el.files.length)return;let data=check(JSON.parse(await el.files[0].text()));el.value='';if(await sure('Thay lịch hiện tại bằng bản sao lưu?','Khôi phục')){S=upgrade(data);render();queueSolve()}}catch(e){say('Không thể nhập: '+e.message)}el.value=''}
+async function restore(el){try{if(!el.files.length)return;let data=check(JSON.parse(await el.files[0].text()));el.value='';if(await sure('Thay lịch hiện tại bằng bản sao lưu?','Khôi phục')){let keepLog=S.log||[];S=upgrade(data);S.log=keepLog;resetTrack();addLog('tay','Khôi phục dữ liệu từ tệp '+el.files[0].name);render();queueSolve()}}catch(e){say('Không thể nhập: '+e.message)}el.value=''}
 // Đồng bộ khi mở bằng link claude.ai: lịch lưu trong kho riêng của người dùng, điện thoại và máy tính cùng thấy.
 const cloud={ready:false,ref:null,json:'',sending:'',busy:false,again:false,t:0};
 function syncLabel(s){let el=$('sync');if(el)el.textContent=s}
@@ -895,11 +972,11 @@ function weekImage(ds,rows,single){
 }
 function pickMe(id){me=id;try{localStorage.setItem('tasting.me',id)}catch{}render()}
 const when=t=>{let d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')};
-function staffCopy(){let c=JSON.parse(JSON.stringify(S));delete c.payMonths;delete c.holidayRates;for(let j of c.jobs)delete j.attendance;return c}
+function staffCopy(){let c=JSON.parse(JSON.stringify(S));delete c.payMonths;delete c.holidayRates;delete c.log;for(let j of c.jobs)delete j.attendance;return c}
 async function publishSchedule(){
  if(!cloud.pub)return;
  if(!await sure('Công bố lịch '+day(S.from)+' – '+day(S.to)+' cho nhân viên? Người được chia sẻ link sẽ thấy bản này, không kèm giờ chấm công và đơn giá lương. Lần công bố sau sẽ thay bản này.','Công bố'))return;
- try{await cloud.pub.set({json:JSON.stringify(staffCopy()),at:Date.now()});say('Đã công bố. Nhân viên mở link sẽ thấy lịch này.\nNhớ chia sẻ link cho nhân viên bằng nút Share trên claude.ai.')}catch(e){say('Chưa công bố được: '+(e?.message||e))}
+ try{await cloud.pub.set({json:JSON.stringify(staffCopy()),at:Date.now()});addLog('xuat','Công bố lịch '+day(S.from)+' – '+day(S.to)+' cho nhân viên');render();say('Đã công bố. Nhân viên mở link sẽ thấy lịch này.\nNhớ chia sẻ link cho nhân viên bằng nút Share trên claude.ai.')}catch(e){say('Chưa công bố được: '+(e?.message||e))}
 }
 function staffMode(){
  staff=true;clearTimeout(timer);if(solverWorker){solverWorker.terminate();solverWorker=null}
@@ -933,7 +1010,7 @@ async function connectCloud(){
   clearTimeout(slow);
   let remote=snap.exists?snap.data().json:'',first=!cloud.ready;
   if(remote&&remote!==cloud.json&&remote!==cloud.sending&&remote!==JSON.stringify(S)){
-   try{S=upgrade(check(JSON.parse(remote)));cloud.json=remote;cloud.ready=true;storageWarning='';render();$('msg').textContent=first?'Đã tải lịch đã lưu.':'Đã cập nhật lịch từ thiết bị khác.'}catch(e){syncLabel('· dữ liệu trên mây lỗi, chưa tải')}
+   try{S=upgrade(check(JSON.parse(remote)));resetTrack();cloud.json=remote;cloud.ready=true;storageWarning='';render();$('msg').textContent=first?'Đã tải lịch đã lưu.':'Đã cập nhật lịch từ thiết bị khác.'}catch(e){syncLabel('· dữ liệu trên mây lỗi, chưa tải')}
   }else if(first){cloud.json=remote||JSON.stringify(S);if(!remote)note='Link chưa có lịch của bạn. Muốn đưa lịch từ máy tính lên: vào “Xuất lịch và sao lưu” → “Khôi phục JSON”.';if(!remote)$('msg').textContent=note}
   if(first){cloud.ready=true;storageWarning='';syncLabel('· đã đồng bộ');saveCloud()}
  },()=>syncLabel('· chưa đồng bộ được'));
