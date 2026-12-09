@@ -372,8 +372,9 @@ function splitLong(js){
       let give={id:uid(),p:q.id,d,r:j.r,a:o.a,b:o.b};
       if(violations(give,after).length)continue;
       let theirs=[...after.filter(x=>x.p===q.id&&x.d===d),give],qh=hours(theirs);
-      if(qh>LONG_DAY)continue;
-      let score=Math.abs(left-S.target)+Math.max(0,left-LONG_DAY)*10+qh*.5+(q.r===j.r?0:1)+(o.cut?0:2)+segments(theirs)-1;
+      // Người nhận vượt LONG_DAY chỉ khi ngày dài nhất của hai người vẫn ngắn hơn trước (san đều khi thiếu người).
+      if(qh>LONG_DAY&&Math.max(left,qh)>=hours(mine))continue;
+      let score=Math.max(left,qh,LONG_DAY)*10+Math.abs(left-S.target)+qh*.5+(q.r===j.r?0:1)+(o.cut?0:2)+segments(theirs)-1;
       if(!best||score<best.score)best={score,j,keep:o.keep,give}
      }
     }
