@@ -350,6 +350,43 @@ function fillIdle(js){
   if(best){for(let j of best.out)js.splice(js.indexOf(j),1);js.push(...best.in)}
  }
 }
+// Ca quá dài: người làm hơn LONG_DAY giờ trong ngày nhường phần đầu/cuối ca, hoặc nguyên một đoạn, cho người còn rảnh.
+// Người nhận không vượt LONG_DAY giờ. Cắt ở mốc mẫu ca (mỗi phần ≥3 giờ) hoặc mốc khác (≥4 giờ). Ca khóa/tay/chấm công/ca cứng giữ nguyên.
+const LONG_DAY=10;
+function splitLong(js){
+ let free=j=>!j.lock&&!j.manual&&!j.attendance&&!j.offOk&&!S.p.find(x=>x.id===j.p)?.fixed;
+ for(let pass=0;pass<3;pass++){
+  let changed=false;
+  for(let d of dates())for(let p of S.p){
+   let mine=js.filter(j=>j.p===p.id&&j.d===d);
+   if(hours(mine)<=LONG_DAY)continue;
+   let best=null,edge=x=>templates(d).some(t=>t.a===x||t.b===x);
+   for(let j of mine.filter(free)){
+    let rest=js.filter(x=>x!==j),others=mine.filter(x=>x!==j),opts=[];
+    if(others.length)opts.push({keep:null,a:j.a,b:j.b,cut:true});
+    for(let x of boundaries(d,js).filter(x=>{let m=edge(x)?180:240;return x-j.a>=m&&j.b-x>=m}))for(let tail of [1,0])opts.push({keep:{...j,a:tail?j.a:x,b:tail?x:j.b},a:tail?x:j.a,b:tail?j.b:x,cut:edge(x)});
+    for(let o of opts){
+     if(o.keep&&violations(o.keep,rest).length)continue;
+     let after=o.keep?[...rest,o.keep]:rest,left=hours([...others,...(o.keep?[o.keep]:[])]);
+     for(let q of S.p.filter(q=>q.id!==p.id&&q.active&&!q.fixed&&canRole(q,j.r))){
+      let give={id:uid(),p:q.id,d,r:j.r,a:o.a,b:o.b};
+      if(violations(give,after).length)continue;
+      let theirs=[...after.filter(x=>x.p===q.id&&x.d===d),give],qh=hours(theirs);
+      if(qh>LONG_DAY)continue;
+      let score=Math.abs(left-S.target)+Math.max(0,left-LONG_DAY)*10+qh*.5+(q.r===j.r?0:1)+(o.cut?0:2)+segments(theirs)-1;
+      if(!best||score<best.score)best={score,j,keep:o.keep,give}
+     }
+    }
+   }
+   if(!best)continue;
+   js.splice(js.indexOf(best.j),1);if(best.keep)js.push(best.keep);
+   let g=best.give,k=js.findIndex(x=>x.p===g.p&&x.d===g.d&&x.r===g.r&&free(x)&&(x.b===g.a||x.a===g.b));
+   if(k>=0)js[k]={...js[k],a:Math.min(js[k].a,g.a),b:Math.max(js[k].b,g.b)};else js.push(g);
+   changed=true
+  }
+  if(!changed)break
+ }
+}
 function solve(){
  let ds=dates(),old=S.jobs,keep=old.filter(j=>!ds.includes(j.d)||j.lock||j.offOk&&(j.manual||j.attendance)),best=keep,score=null;
  for(let trial=0;trial<12;trial++){
@@ -388,9 +425,11 @@ function solve(){
   }
   repairLateGaps(js);
   fillIdle(js);
+  splitLong(js);
   let z=inspect(js),flexible=new Set(S.p.filter(multiPosition).map(p=>p.id));
   let flexibleHours=hours(z.inside.filter(j=>flexible.has(j.p)));
-  let cost=[z.errors.length,z.missing,z.idle.length,flexibleHours,z.warnings.length*12+js.length];
+  let longDays=ds.reduce((n,d)=>n+S.p.filter(p=>hours(z.inside.filter(j=>j.p===p.id&&j.d===d))>LONG_DAY).length,0);
+  let cost=[z.errors.length,z.missing,z.idle.length,longDays,flexibleHours,z.warnings.length*12+js.length];
   if(betterSchedule(cost,score)){score=cost;best=js}
  }
  S.jobs=best
