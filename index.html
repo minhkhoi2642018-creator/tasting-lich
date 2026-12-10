@@ -577,46 +577,50 @@ function setupModeOf(list){return ['all','we'].find(m=>list.every(t=>SETUP_MODES
 function setupGroups(mode,rowsFor){return SETUP_MODES[mode].map(([label,days])=>({label,days,rows:rowsFor(days)}))}
 function readSetup(){
  let m=setupModel;if(!m?.drawn)return;
- m.groups.forEach((G,g)=>G.rows.forEach((r,k)=>{
+ m.groups.forEach((G,g)=>{if(m.groups.length>1){let ha=tm(String(val(gid(g,'setGA'))||'')),hb=tm(String(val(gid(g,'setGB'))||''));if(Number.isFinite(ha)&&Number.isFinite(hb)){G.na=ha;G.nb=hb<=ha?hb+1440:hb}}G.rows.forEach((r,k)=>{
   let n=String(val(gid(g,'setSn'+k))??'').trim(),a=tm(String(val(gid(g,'setSa'+k))||'')),b=tm(String(val(gid(g,'setSb'+k))||''));if(n)r.n=n;
-  if(Number.isFinite(a)&&Number.isFinite(b)){if(a<m.a&&m.b>1440)a+=1440;if(b<=a)b+=1440;r.a=a;r.b=b}
+  if(Number.isFinite(a)&&Number.isFinite(b)){if(a<G.a&&G.b>1440)a+=1440;if(b<=a)b+=1440;r.a=a;r.b=b}
   m.rl.forEach((x,i)=>{let v=String(val(gid(g,'setC'+k+'_'+i))??'').trim();if(v!==''&&Number.isFinite(+v))r.c[rkey(x)]=Math.max(0,Math.round(+v))})
- }))
+ })})
 }
 function setupMode(){
  let m=setupModel;if(!m)return;readSetup();let mode=String(val('setMode')||'all');if(!SETUP_MODES[mode]||mode===m.mode)return;
  let old=m.groups,copy=r=>({...r,c:{...r.c}});
- m.groups=setupGroups(mode,days=>(old.find(G=>G.days.includes(days[0]))||old[0]).rows.map(copy));m.mode=mode;m.drawn=false;setupRows()
+ let src=days=>old.find(G=>G.days.includes(days[0]))||old[0];m.groups=setupGroups(mode,days=>src(days).rows.map(copy));m.groups.forEach(G=>{let o=src(G.days);G.a=o.a;G.b=o.b});m.mode=mode;m.drawn=false;setupRows()
 }
 function setupRows(retime){
  let m=setupModel;if(!m)return;readSetup();
  let rl=setupRoleList();if(rl.length&&rl.join('|')!==m.rl.join('|')){let pr=pairRoles(m.rl,rl);for(let G of m.groups)G.rows.forEach(r=>{let c={};rl.forEach((x,i)=>{let o=pr[i]>=0?m.rl[pr[i]]:null;if(o!=null&&r.c[rkey(o)]!=null)c[rkey(x)]=r.c[rkey(o)]});r.c=c});m.rl=rl}
  let tt=setupTimes();if(tt)[m.a,m.b]=tt;
+ m.groups.forEach(G=>{if(retime||m.groups.length<2||G.a==null){G.a=m.a;G.b=m.b}else if(G.na!=null&&(G.na!==G.a||G.nb!==G.b)){G.a=G.na;G.b=G.nb;G.retime=1}G.na=G.nb=null});
  m.groups.forEach((G,g)=>{
   let v=m.drawn?String(val(gid(g,'setN'))??'').trim():'',n=v!==''&&Number.isFinite(+v)?Math.max(0,Math.min(8,Math.round(+v))):G.rows.length;
-  if(retime||n!==G.rows.length){let same=n===G.rows.length,names=setupNames(n);G.rows=splitDay(m.a,m.b,n).map(([a,b],k)=>({n:same?G.rows[k].n:names[k],a,b,c:G.rows[k]?.c||{}}))}
+  if(retime||G.retime||n!==G.rows.length){let same=n===G.rows.length,names=setupNames(n);G.rows=splitDay(G.a,G.b,n).map(([a,b],k)=>({n:same?G.rows[k].n:names[k],a,b,c:G.rows[k]?.c||{}}))}
+  G.retime=0
  });
- $('setupRows').innerHTML=m.groups.map((G,g)=>(m.groups.length>1?'<h3 class="setupGroup">'+esc(G.label)+'</h3>':'')+'<label>Số ca mỗi ngày<select id="'+gid(g,'setN')+'" onchange="setupRows()">'+opts([0,1,2,3,4,5,6,7,8].map(k=>[k,k?k+' ca':'Không có ca (nghỉ)']),G.rows.length)+'</select></label>'+G.rows.map((r,k)=>'<fieldset class="setupRow"><legend>Ca '+(k+1)+'</legend>'+input(gid(g,'setSn'+k),'Tên ca',r.n,'text','required maxlength="60"')+'<div class="setupLine">'+input(gid(g,'setSa'+k),'Bắt đầu',fmt(r.a),'time','required')+input(gid(g,'setSb'+k),'Kết thúc',fmt(r.b),'time','required')+'</div><small>Số người cần</small><div class="setupLine">'+m.rl.map((x,i)=>input(gid(g,'setC'+k+'_'+i),esc(x),r.c[rkey(x)]??1,'number','required min="0" max="99" step="1" inputmode="numeric"')).join('')+'</div></fieldset>').join('')).join('');
- m.groups.forEach((G,g)=>{$(gid(g,'setN')).value=String(G.rows.length);G.rows.forEach((r,k)=>{$(gid(g,'setSn'+k)).value=r.n;$(gid(g,'setSa'+k)).value=fmt(r.a);$(gid(g,'setSb'+k)).value=fmt(r.b);m.rl.forEach((x,i)=>{$(gid(g,'setC'+k+'_'+i)).value=String(r.c[rkey(x)]??1)})})});
+ $('setupRows').innerHTML=m.groups.map((G,g)=>(m.groups.length>1?'<h3 class="setupGroup">'+esc(G.label)+'</h3><div class="setupLine">'+input(gid(g,'setGA'),'Mở cửa',fmt(G.a),'time','required onchange="setupGroupHours('+g+')"')+input(gid(g,'setGB'),'Đóng cửa',fmt(G.b),'time','required onchange="setupGroupHours('+g+')"')+'</div>':'')+'<label>Số ca mỗi ngày<select id="'+gid(g,'setN')+'" onchange="setupRows()">'+opts([0,1,2,3,4,5,6,7,8].map(k=>[k,k?k+' ca':'Không có ca (nghỉ)']),G.rows.length)+'</select></label>'+G.rows.map((r,k)=>'<fieldset class="setupRow"><legend>Ca '+(k+1)+'</legend>'+input(gid(g,'setSn'+k),'Tên ca',r.n,'text','required maxlength="60"')+'<div class="setupLine">'+input(gid(g,'setSa'+k),'Bắt đầu',fmt(r.a),'time','required')+input(gid(g,'setSb'+k),'Kết thúc',fmt(r.b),'time','required')+'</div><small>Số người cần</small><div class="setupLine">'+m.rl.map((x,i)=>input(gid(g,'setC'+k+'_'+i),esc(x),r.c[rkey(x)]??1,'number','required min="0" max="99" step="1" inputmode="numeric"')).join('')+'</div></fieldset>').join('')).join('');
+ m.groups.forEach((G,g)=>{$(gid(g,'setN')).value=String(G.rows.length);if(m.groups.length>1){$(gid(g,'setGA')).value=fmt(G.a);$(gid(g,'setGB')).value=fmt(G.b)}G.rows.forEach((r,k)=>{$(gid(g,'setSn'+k)).value=r.n;$(gid(g,'setSa'+k)).value=fmt(r.a);$(gid(g,'setSb'+k)).value=fmt(r.b);m.rl.forEach((x,i)=>{$(gid(g,'setC'+k+'_'+i)).value=String(r.c[rkey(x)]??1)})})});
  m.drawn=true
 }
+function setupGroupHours(g){setupRows()}
 function setupForm(){
  let row=t=>({n:t.n,a:t.a,b:t.b,c:Object.fromEntries(roles.map((r,i)=>[rkey(r),t.count[i]||0]))}),mode=S.shifts.length?setupModeOf(S.shifts):'all';
  setupModel={rl:[...roles],a:S.a,b:S.b,mode,drawn:false,groups:setupGroups(mode,days=>{let l=S.shifts.filter(t=>days.every(d=>t.days.includes(d))).sort((x,y)=>x.a-y.a).map(row);return l.length||S.shifts.length?l:[{n:'Ca làm việc',a:S.a,b:S.b,c:{}}]})};
- modal('<h2>Cài đặt ca</h2><p>Đặt vị trí làm việc, giờ mở cửa, số ca mỗi ngày, rồi giờ và số người từng vị trí của mỗi ca. Lưu sẽ thay toàn bộ khung ca của quán này và xếp lại lịch.</p>'+input('setRoles','Vị trí làm việc (cách nhau dấu phẩy)',roles.join(', '),'text','required maxlength="200" onchange="setupRows()"')+'<small>Ví dụ quán cà phê: Phục vụ, Pha chế. Đổi tên thì nhân viên của vị trí cũ chuyển sang tên mới.</small><div class="setupLine">'+input('setA','Mở cửa',fmt(S.a),'time','required onchange="setupRows(1)"')+input('setB','Đóng cửa',fmt(S.b),'time','required onchange="setupRows(1)"')+'</div><label>Ca theo thứ<select id="setMode" onchange="setupMode()">'+opts([['all','Mọi ngày giống nhau'],['we','Cuối tuần (T7, CN) khác ngày thường'],['day','Từng thứ riêng']],mode)+'</select></label><small>Đổi giờ mở cửa hoặc số ca thì giờ các ca được chia đều lại; sửa từng ca bên dưới nếu cần. Đổi kiểu theo thứ thì các nhóm ngày mới chép ca đang có để bạn sửa tiếp.</small><div id="setupRows"></div>',()=>{
+ setupModel.groups.forEach(G=>{let r=G.rows,one=mode==='all'||!r.length;G.a=one?S.a:Math.min(...r.map(x=>x.a));G.b=one?S.b:Math.max(...r.map(x=>x.b))});
+ modal('<h2>Cài đặt ca</h2><p>Đặt vị trí làm việc, giờ mở cửa, số ca mỗi ngày, rồi giờ và số người từng vị trí của mỗi ca. Lưu sẽ thay toàn bộ khung ca của quán này và xếp lại lịch.</p>'+input('setRoles','Vị trí làm việc (cách nhau dấu phẩy)',roles.join(', '),'text','required maxlength="200" onchange="setupRows()"')+'<small>Ví dụ quán cà phê: Phục vụ, Pha chế. Đổi tên thì nhân viên của vị trí cũ chuyển sang tên mới.</small><div class="setupLine">'+input('setA','Mở cửa',fmt(S.a),'time','required onchange="setupRows(1)"')+input('setB','Đóng cửa',fmt(S.b),'time','required onchange="setupRows(1)"')+'</div><label>Ca theo thứ<select id="setMode" onchange="setupMode()">'+opts([['all','Mọi ngày giống nhau'],['we','Cuối tuần (T7, CN) khác ngày thường'],['day','Từng thứ riêng']],mode)+'</select></label><small>Đổi giờ mở cửa hoặc số ca thì giờ các ca được chia đều lại; sửa từng ca bên dưới nếu cần. Đổi kiểu theo thứ thì các nhóm ngày mới chép ca đang có để bạn sửa tiếp; mỗi nhóm đặt được giờ mở, đóng cửa riêng (giờ chung ở trên đặt lại mọi nhóm).</small><div id="setupRows"></div>',()=>{
   setupRows();let m=setupModel,rl=m.rl,tt=setupTimes();
   if(!setupRoleList().length||!rl.every(roleSafe)||new Set(rl.map(rkey)).size!==rl.length){say('Nhập tên vị trí hợp lệ và không trùng.');return false}
   if(!tt){say('Nhập giờ mở cửa và đóng cửa.');return false}
   if(!m.groups.some(G=>G.rows.length)){say('Cần ít nhất một ca.');return false}
   for(let G of m.groups)for(let [k,r] of G.rows.entries()){
    let where=(m.groups.length>1?G.label+' · ':'')+'Ca '+(k+1)+' ('+r.n+')';
-   if(r.a<m.a||r.b>m.b||r.b<=r.a){say(where+': giờ phải nằm trong giờ mở cửa '+fmt(m.a)+'–'+fmt(m.b)+'.');return false}
+   if(r.a<G.a||r.b>G.b||r.b<=r.a){say(where+': giờ phải nằm trong giờ mở cửa '+fmt(G.a)+'–'+fmt(G.b)+'.');return false}
    if(!rl.some(x=>(r.c[rkey(x)]??1)>0)){say(where+' cần ít nhất một người.');return false}
   }
   let pr=pairRoles(roles,rl),drop=roles.map((_,i)=>i).filter(i=>!pr.includes(i)),names=roles.map((o,i)=>{let j=pr.indexOf(i);return j>=0?rl[j]:o});
   let err=applyRoles(S,names,drop);if(err){say(err);return false}
   for(let x of rl)if(!S.roles.some(r=>rkey(r)===rkey(x))){S.roles.push(x);for(let t of S.shifts)t.count.push(0)}
-  roles=S.roles;S.a=m.a;S.b=m.b;
+  roles=S.roles;{let used=m.groups.filter(G=>G.rows.length);S.a=Math.min(...used.map(G=>G.a));S.b=Math.max(...used.map(G=>G.b))}
   // Ca giống hệt nhau ở nhiều nhóm ngày gộp thành một mẫu ca.
   let out=[];for(let G of m.groups)for(let r of G.rows){let t={id:uid(),n:r.n||'Ca',a:r.a,b:r.b,days:[...G.days],count:S.roles.map(x=>r.c[rkey(x)]??1)},same=out.find(o=>o.n===t.n&&o.a===t.a&&o.b===t.b&&o.count.join()===t.count.join());if(same)same.days=weekIds.filter(d=>same.days.includes(d)||t.days.includes(d));else out.push(t)}
   S.shifts=out.sort((x,y)=>x.a-y.a||y.days.length-x.days.length);
