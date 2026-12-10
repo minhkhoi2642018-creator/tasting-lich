@@ -1021,14 +1021,22 @@ function pickShop(id){if(id==='+'){drawShell();return addShop()}if(id===SHOP)ret
 function blankShop(src,n){let c=JSON.parse(JSON.stringify(src));Object.assign(c,{p:[],jobs:[],log:[],shopName:n});for(let k of ['payMonths','holidayRates','regNotice','regDone','regW','regDueSeen','weekMonth'])delete c[k];return c}
 function shopId(n){let base=n.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,20)||'quan',id=base;for(let k=2;id==='tasting'||shopList().some(x=>x.id===id);k++)id=base+'-'+k;return id}
 function saveShops(list){return gsDb.doc('quan/ds').set({list,at:Date.now()})}
+// Đặt giờ mở cửa cho quán mới: cắt ca theo giờ mới, bỏ ca còn dưới 1 giờ, kéo ca đầu/cuối cho phủ đủ giờ.
+function fitHours(c,a,b){
+ let list=c.shifts.map(t=>({...t,a:Math.max(t.a,a),b:Math.min(t.b,b)})).filter(t=>t.b-t.a>=60);
+ if(!list.length)list=[{id:uid(),n:'Ca làm việc',a,b,days:[...weekIds],count:c.roles.map(()=>1)}];
+ let first=list.reduce((x,y)=>y.a<x.a?y:x),last=list.reduce((x,y)=>y.b>x.b?y:x);first.a=a;last.b=b;
+ Object.assign(c,{a,b,shifts:list})
+}
 function addShop(){
  if(staff||!cloud.sheet||!gs.owner)return;
- modal('<h2>Thêm quán</h2><p>Quán mới chép khung ca, vị trí và cấu hình của <b>'+esc(shopName())+'</b>, chưa có nhân viên. Mã quản lý dùng chung; nhân viên, đơn OFF và mã PIN của từng quán tách riêng.</p><label>Tên quán<input id="shopNameIn" maxlength="40" required></label>'+input('shopRolesIn','Vị trí làm việc (cách nhau dấu phẩy)',roles.join(', '),'text','required maxlength="200"')+'<small>Ví dụ quán cà phê: Phục vụ, Pha chế. Khung ca mới có vị trí mới cần 1 người; sửa lại ở “Khung ca và nhu cầu”.</small>',()=>{
+ modal('<h2>Thêm quán</h2><p>Quán mới chép khung ca, vị trí và cấu hình của <b>'+esc(shopName())+'</b>, chưa có nhân viên. Mã quản lý dùng chung; nhân viên, đơn OFF và mã PIN của từng quán tách riêng.</p><label>Tên quán<input id="shopNameIn" maxlength="40" required></label>'+input('shopRolesIn','Vị trí làm việc (cách nhau dấu phẩy)',roles.join(', '),'text','required maxlength="200"')+'<small>Ví dụ quán cà phê: Phục vụ, Pha chế. Khung ca mới có vị trí mới cần 1 người; sửa lại ở “Nhu cầu theo ca”.</small>'+input('shopOa','Mở cửa',fmt(S.a),'time','required')+input('shopOb','Đóng cửa',fmt(S.b),'time','required')+'<small>Ca nằm ngoài giờ mở cửa được bỏ, ca đầu và ca cuối kéo cho khớp giờ mở, đóng cửa.</small>',()=>{
   let n=String(val('shopNameIn')||'').trim().slice(0,40);if(!n){say('Nhập tên quán.');return false}
   let rl=String(val('shopRolesIn')??'').split(',').map(x=>x.trim()).filter(Boolean);if(!rl.length)rl=[...roles];
   if(!rl.every(roleSafe)||new Set(rl.map(x=>x.toLocaleLowerCase('vi'))).size!==rl.length){say('Nhập tên vị trí hợp lệ và không trùng.');return false}
+  let oa=tm(String(val('shopOa')||fmt(S.a))),ob=tm(String(val('shopOb')||fmt(S.b)));if(!Number.isFinite(oa)||!Number.isFinite(ob)){say('Nhập giờ mở cửa và đóng cửa.');return false}if(ob<=oa)ob+=1440;
   let id=shopId(n),seed=blankShop(S,n),at=x=>roles.findIndex(r=>r.toLocaleLowerCase('vi')===x.toLocaleLowerCase('vi'));
-  seed.shifts.forEach(t=>{t.count=rl.map(x=>at(x)>=0?t.count[at(x)]:1)});seed.roles=rl;let list=[...shopList().map(x=>x.id===SHOP&&S.shopName?{...x,n:S.shopName}:x),{id,n}];
+  seed.shifts.forEach(t=>{t.count=rl.map(x=>at(x)>=0?t.count[at(x)]:1)});seed.roles=rl;if(oa!==S.a||ob!==S.b)fitHours(seed,oa,ob);let list=[...shopList().map(x=>x.id===SHOP&&S.shopName?{...x,n:S.shopName}:x),{id,n}];
   saveShops(list).then(()=>{shops=list;addLog('tay','Thêm quán '+n);try{localStorage.setItem('tasting.offline.v5@'+id,JSON.stringify(seed))}catch{}pickShop(id)}).catch(e=>say('Chưa thêm được quán: '+(e?.message||e)))
  },'Thêm quán')
 }
