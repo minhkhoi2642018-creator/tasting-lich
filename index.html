@@ -459,6 +459,7 @@ function upgrade(s){
  s.log=(Array.isArray(s.log)?s.log:[]).filter(e=>e&&Number.isFinite(e.t)&&typeof e.m==='string').map(e=>({t:e.t,k:['tay','tu','he','xuat'].includes(e.k)?e.k:'he',m:e.m.slice(0,300),d:Array.isArray(e.d)?e.d.filter(x=>typeof x==='string').slice(0,40).map(x=>x.slice(0,200)):[]})).slice(-300);
  // Luật OFF (12/2026): chỉ ca xếp tay được giữ vào ngày OFF. Dữ liệu cũ chưa phân biệt, nên ca chưa khóa, chưa chấm công bị bỏ dấu giữ.
  if(!s.offManualOnly){let n=0;for(let j of s.jobs||[])if(j.offOk&&!j.lock&&!j.attendance&&!j.manual){delete j.offOk;n++}s.offManualOnly=true;if(n){migratedOff=n;s.log.push({t:Date.now(),k:'he',m:'Áp dụng luật mới: ngày OFF không tự xếp ca. Bỏ '+n+' ca tự xếp vào ngày OFF, lịch được xếp lại.',d:[]})}}
+ for(let r of Object.values(s.payMonths||{}))if(r&&'thao' in r){let th=(s.p||[]).find(p=>p.n.trim().normalize('NFC').toLocaleLowerCase('vi')==='thảo');if(th&&r.thao!=null&&r['p:'+th.id]==null)r['p:'+th.id]=r.thao;delete r.thao}
  if(!s.manualLocked){let n=0;for(let j of s.jobs||[])if(j.manual&&!j.lock&&!j.attendance){j.lock=true;n++}s.manualLocked=true;if(n)s.log.push({t:Date.now(),k:'he',m:'Khóa '+n+' ca xếp tay để tự xếp lại không làm mất. Muốn bộ xếp được đổi ca nào thì mở ca đó, bỏ tích “Khóa ca”.',d:[]})}
  if(!Number.isInteger(s.maxOff)||s.maxOff<0||!s.offLimitSet){s.maxOff=1;s.offLimitSet=true}
  s.regDone=Object.fromEntries(Object.entries(s.regDone&&typeof s.regDone==='object'?s.regDone:{}).filter(([w,t])=>/^\d{4}-\d{2}-\d{2}$/.test(w)&&Number.isFinite(t)).slice(-30));
@@ -806,8 +807,10 @@ async function download(file,data,type){if(!/^TASTING_Nhat_ky/.test(file))addLog
  let u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}
 let attendanceMonth='',attendancePerson='';
 const monthJobs=(month,id='')=>S.jobs.filter(j=>j.d.slice(0,7)===month&&(!id||j.p===id)).sort((x,y)=>x.d.localeCompare(y.d)||x.a-y.a);
-function baseRates(month){return S.payMonths?.[month]||{thao:35000,0:32000,1:30000}}
-function category(j){return SHOP==='tasting'&&S.p.find(p=>p.id===j.p)?.n.trim().normalize('NFC').toLocaleLowerCase('vi')==='thảo'?'thao':j.r}
+// Đơn giá theo tháng của từng quán: khóa số = vị trí, khóa 'p:<mã nhân viên>' = giá riêng người đó. Tháng chưa đặt lấy tháng gần nhất trước đó.
+function baseRates(month){let pm=S.payMonths||{};if(pm[month])return pm[month];let ks=Object.keys(pm).sort(),k=ks.filter(m=>m<month).pop()||ks[0];if(k)return pm[k];let r={0:32000,1:30000},th=SHOP==='tasting'&&S.p.find(p=>p.n.trim().normalize('NFC').toLocaleLowerCase('vi')==='thảo');if(th)r['p:'+th.id]=35000;return r}
+function category(j){return baseRates(j.d.slice(0,7))['p:'+j.p]!=null?'p:'+j.p:j.r}
+function rateLabel(j){return typeof category(j)==='string'?(S.p.find(p=>p.id===j.p)?.n||'Nhân viên'):roleLabel(j.r)}
 function normalRate(j){return baseRates(j.d.slice(0,7))[category(j)]??null}
 function payParts(j,actual){
  const t=actual?j.attendance:null,a=t?t.start:j.a,b=t?t.end:j.b;
@@ -820,12 +823,12 @@ function payParts(j,actual){
 }
 function ratePanel(){
  let rates=baseRates(attendanceMonth), holidays=Object.entries(S.holidayRates||{}).sort(([a],[b])=>a.localeCompare(b));
- let inputs=[['thao','Thảo'],...indices().map(r=>[r,roles[r]])].map(([k,n])=>input('payRate'+k,n+' (đ/giờ)',rates[k]??'','number','min="0" step="1"')).join('');
+ let inputs='<p><b>Theo vị trí</b></p>'+indices().map(r=>input('payRate'+r,esc(roles[r])+' (đ/giờ)',rates[r]??'','number','min="0" step="1"')).join('')+(S.p.length?'<p><b>Giá riêng từng người</b> · để trống = Theo vị trí</p>'+S.p.map(p=>input('payP'+p.id,esc(p.n)+' (đ/giờ)',rates['p:'+p.id]??'','number','min="0" step="1" placeholder="Theo vị trí"')).join(''):'');
  return '<details id="ratesPanel"><summary>Đơn giá giờ công và ngày lễ</summary><form id="ratesForm"><p>Đơn giá theo tháng bắt đầu ca · '+attendanceMonth+'. Lưu để tính lại cả các ca đã chấm trong tháng.</p>'+inputs+' <button>Lưu đơn giá tháng</button></form><form id="holidayForm">'+input('holidayDate','Ngày lễ','','date','required')+sel('holidayFactor','Hệ số giờ lễ',[[2,'×2'],[3,'×3']],2)+' <button>Lưu ngày lễ</button></form>'+holidays.map(([d,f])=>'<div>'+fullDate(d)+' · ×'+f+' '+btn("removeHoliday(\''+d+'\')",'Bỏ ngày lễ')+'</div>').join('')+'</details>'
 }
 function removeHoliday(d){delete S.holidayRates[d];render();$('ratesPanel').open=true}
 function wireRates(){
- $('ratesForm').onsubmit=e=>{e.preventDefault();let rates={};for(let k of ['thao',...indices()]){let v=val('payRate'+k);rates[k]=v===''?null:Number(v)}(S.payMonths??={})[attendanceMonth]=rates;render();$('ratesPanel').open=true};
+ $('ratesForm').onsubmit=e=>{e.preventDefault();let rates={};for(let k of indices()){let v=val('payRate'+k);rates[k]=v===''?null:Number(v)}for(let p of S.p){let v=val('payP'+p.id);if(v!==''&&v!=null)rates['p:'+p.id]=Number(v)}(S.payMonths??={})[attendanceMonth]=rates;render();$('ratesPanel').open=true};
  $('holidayForm').onsubmit=e=>{e.preventDefault();(S.holidayRates??={})[val('holidayDate')]=num('holidayFactor');render();$('ratesPanel').open=true}
 }
 function rateText(j){let rate=wageRate(j),part=payParts(j,!!j.attendance);return (rate===null?'Chưa đặt':rate.toLocaleString('vi-VN')+' đ/h')+part.labels.map(x=>'<small>'+fullDate(x.dayKey)+' · '+Number(x.h.toFixed(2))+'h × '+x.factor+' · '+(rate===null?'—':(rate*x.factor).toLocaleString('vi-VN')+' đ/h')+'</small>').join('')}
@@ -925,7 +928,7 @@ function payrollWorkbook(){
  const emp=id=>S.p.find(p=>p.id===id);
  const period=fullDate(S.from)+' – '+fullDate(S.to);
  const rates=[],keys=new Map();
- const rateKey=j=>{let label=category(j)==='thao'?'Thảo':roleLabel(j.r),v=wageRate(j),k=j.d.slice(0,7)+' '+label+' '+v;if(!keys.has(k)){keys.set(k,rates.length);rates.push([label+' · '+j.d.slice(0,7),v])}return keys.get(k)};
+ const rateKey=j=>{let label=rateLabel(j),v=wageRate(j),k=j.d.slice(0,7)+' '+label+' '+v;if(!keys.has(k)){keys.set(k,rates.length);rates.push([label+' · '+j.d.slice(0,7),v])}return keys.get(k)};
  jobs.forEach(rateKey);
  const rateRows=new Map(),ratesSheet=[['ĐƠN GIÁ · VND / GIỜ'],['Đối tượng','Đồng/giờ']];
  rates.forEach((r,k)=>{rateRows.set(k,ratesSheet.push(r))});
