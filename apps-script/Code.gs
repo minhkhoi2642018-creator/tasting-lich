@@ -7,10 +7,15 @@
  * Trang tính "pins": mã PIN của nhân viên (đã băm). Xóa một hàng để đặt lại PIN người đó.
  * Mã quản lý: lần đăng nhập quản lý đầu tiên đặt mã; muốn đổi thì xóa thuộc tính OWNER_KEY
  * trong Cài đặt dự án → Thuộc tính tập lệnh, rồi đăng nhập lại với mã mới.
+ *
+ * Nhiều quán (12/2026): yêu cầu gửi kèm `shop`. Quán TASTING (không gửi shop) giữ đường dẫn cũ;
+ * quán khác lưu dưới "q/<mã quán>/..." và PIN theo "<mã quán>.<mã nhân viên>". Danh sách quán ở "quan/ds".
+ * Mã quản lý dùng chung cho mọi quán.
  */
 var CHUNK = 45000, MAX_DOC = 600000, MAX_STAFF_DOC = 30000;
 var ID = /^[A-Za-z0-9_-]{1,40}$/;
-var PATH = /^(lich\/(congbo|off)|offreq\/[A-Za-z0-9_-]{1,40}|offpub\/[A-Za-z0-9_-]{1,40}|data\/users\/owner\/tasting)$/;
+var SHOP = /^[a-z0-9][a-z0-9-]{0,29}$/;
+var PATH = /^(quan\/ds|lich\/(congbo|off)|offreq\/[A-Za-z0-9_-]{1,40}|offpub\/[A-Za-z0-9_-]{1,40}|data\/users\/owner\/tasting)$/;
 var COLS = { offreq: true, offpub: true };
 
 function doGet() {
@@ -45,7 +50,13 @@ function hash(s) {
 function identify(req) {
   var k = prop('OWNER_KEY'), owner = !!(k && req.key && hash(String(req.key)) === k);
   var uid = typeof req.uid === 'string' && ID.test(req.uid) ? req.uid : '';
-  return { owner: owner, uid: uid, pin: typeof req.pin === 'string' ? req.pin : '' };
+  var shop = typeof req.shop === 'string' && SHOP.test(req.shop) && req.shop !== 'tasting' ? req.shop : '';
+  return { owner: owner, uid: uid, pin: typeof req.pin === 'string' ? req.pin : '', shop: shop, pinId: uid && shop ? shop + '.' + uid : uid };
+}
+
+// Đường dẫn lưu trong trang tính: quán khác TASTING nằm dưới q/<mã quán>/. Danh sách quán dùng chung.
+function store(path, who) {
+  return path === 'quan/ds' || !who.shop ? path : 'q/' + who.shop + '/' + path;
 }
 
 // Lần đầu (chưa có mã) thì mã gửi lên trở thành mã quản lý.
@@ -82,7 +93,7 @@ function body(rec) { var s = ''; for (var i = 2; i < rec.raw.length; i++) s += S
 
 // Trả về '' nếu được đọc, không thì mã lý do.
 function readCheck(path, who) {
-  if (who.owner) return '';
+  if (who.owner || path === 'quan/ds') return '';
   if (path === 'lich/congbo' || path === 'lich/off' || path.indexOf('offpub/') === 0) return '';
   if (path.indexOf('offreq/') === 0 && path === 'offreq/' + who.uid) {
     try { pinOk(who, false); return ''; } catch (e) { return e.code || 'pin'; }
@@ -94,13 +105,13 @@ function readCheck(path, who) {
 function pinOk(who, claim) {
   if (!who.uid) return false;
   var sh = sheet('pins'), n = sh.getLastRow() - 1, rows = n > 0 ? sh.getRange(2, 1, n, 2).getValues() : [];
-  for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === who.uid) {
-    if (hash(who.uid + ':' + who.pin) === String(rows[i][1])) return true;
+  for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === who.pinId) {
+    if (hash(who.pinId + ':' + who.pin) === String(rows[i][1])) return true;
     fail('pin', 'Sai mã PIN.');
   }
   if (!claim) return true;
   if (!/^\d{4,6}$/.test(who.pin)) fail('pin', 'Cần mã PIN 4–6 số.');
-  sh.appendRow([who.uid, hash(who.uid + ':' + who.pin), new Date()]);
+  sh.appendRow([who.pinId, hash(who.pinId + ':' + who.pin), new Date()]);
   return true;
 }
 
@@ -110,7 +121,7 @@ function pull(req, who) {
     if (!PATH.test(path)) return;
     var why = readCheck(path, who);
     if (why) { docs[path] = { denied: true, code: why }; return; }
-    var rec = all[path];
+    var rec = all[store(path, who)];
     if (!rec) { docs[path] = { exists: false, ver: 0 }; return; }
     if (Number(vers[path]) === rec.ver) { docs[path] = { same: true, ver: rec.ver }; return; }
     docs[path] = { exists: true, ver: rec.ver, data: body(rec) };
@@ -118,11 +129,11 @@ function pull(req, who) {
   (req.cols || []).slice(0, 5).forEach(function (col) {
     if (!COLS[col]) return;
     if (col === 'offreq' && !who.owner) { cols[col] = { denied: true }; return; }
-    var list = [];
+    var list = [], pre = store(col, who) + '/';
     Object.keys(all).forEach(function (path) {
-      if (path.indexOf(col + '/') !== 0) return;
+      if (path.indexOf(pre) !== 0) return;
       var rec = all[path];
-      list.push({ id: path.slice(col.length + 1), ver: rec.ver, data: body(rec) });
+      list.push({ id: path.slice(pre.length), ver: rec.ver, data: body(rec) });
     });
     cols[col] = { docs: list };
   });
@@ -141,12 +152,12 @@ function setDoc(req, who) {
   var lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     if (!who.owner) pinOk(who, true);
-    var all = readAll(), sh = sheet('docs'), ver = Date.now(), parts = [];
-    if (all[path] && all[path].ver >= ver) ver = all[path].ver + 1;
+    var all = readAll(), sh = sheet('docs'), ver = Date.now(), parts = [], key = store(path, who);
+    if (all[key] && all[key].ver >= ver) ver = all[key].ver + 1;
     for (var i = 0; i < json.length; i += CHUNK) parts.push('~' + json.slice(i, i + CHUNK));
     if (!parts.length) parts.push('~');
-    var row = all[path] ? all[path].row : sh.getLastRow() + 1, old = all[path] ? all[path].raw.length : 0;
-    var vals = [path, ver].concat(parts);
+    var row = all[key] ? all[key].row : sh.getLastRow() + 1, old = all[key] ? all[key].raw.length : 0;
+    var vals = [key, ver].concat(parts);
     while (vals.length < old) vals.push('');
     if (sh.getMaxColumns() < vals.length) sh.insertColumnsAfter(sh.getMaxColumns(), vals.length - sh.getMaxColumns());
     sh.getRange(row, 1, 1, vals.length).setNumberFormat('@').setValues([vals]);
