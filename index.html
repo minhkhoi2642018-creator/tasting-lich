@@ -486,7 +486,7 @@ function validatePlan(s){
 }
 function showDemand(){
  let cards=S.shifts.map(t=>'<article><div class="shiftHead"><b>'+esc(t.n)+'</b>'+btn("shiftForm('"+t.id+"')",'Sửa ca')+'</div><small>'+range(t.a,t.b)+' · '+(t.days.length===7?'Hằng ngày':weekIds.filter(i=>t.days.includes(i)).map(i=>weekNames[i]).join(', '))+'</small><p>'+indices().filter(r=>t.count[r]).map(r=>'<span class="pill">'+t.count[r]+' '+roles[r]+'</span>').join(' ')+'</p></article>').join('');
- $('demand').innerHTML='<div class="shifts">'+cards+'</div><div class="bar">'+btn('shiftForm()','+ Thêm ca')+btn('newRole()','+ Thêm vị trí')+btn('quickPeriod()','Chọn tuần / khoảng ngày')+'</div><small>Nhu cầu của các ca chồng giờ được cộng theo vị trí. Thay đổi đã lưu sẽ tự xếp lại lịch.</small>'
+ $('demand').innerHTML='<div class="shifts">'+cards+'</div><div class="bar">'+btn('shiftForm()','+ Thêm ca')+btn('newRole()','+ Thêm vị trí')+btn('roleForm()','Sửa vị trí')+btn('quickPeriod()','Chọn tuần / khoảng ngày')+'</div><small>Nhu cầu của các ca chồng giờ được cộng theo vị trí. Thay đổi đã lưu sẽ tự xếp lại lịch.</small>'
 }
 let preparingWeek=false;let calendarMonth='',pickedWeek='',weekAnchor='';
 const fullDate=d=>d.split('-').reverse().join('/');
@@ -539,6 +539,27 @@ function newRole(){
  modal('<h2>Thêm vị trí làm việc</h2>'+input('roleName','Tên vị trí','','text','required maxlength="48"'),()=>{
   let n=val('roleName').trim();if(!roleSafe(n)||roles.some(x=>x.toLowerCase()===n.toLowerCase())){say('Nhập tên vị trí hợp lệ và không trùng.');return false}
   roles.push(n);for(let t of S.shifts)t.count.push(0);queueSolve()
+ })
+}
+// Đổi tên, bỏ vị trí. Số thứ tự vị trí nằm ở ca (j.r), nhân viên (p.r, p.skills), nhu cầu (t.count) và đơn giá (khóa số).
+function applyRoles(s,names,drop=[]){
+ names=names.map(x=>String(x??'').trim());let keep=names.filter((_,k)=>!drop.includes(k));
+ if(!keep.length)return 'Quán cần ít nhất một vị trí.';
+ if(!keep.every(roleSafe)||new Set(keep.map(x=>x.toLocaleLowerCase('vi'))).size!==keep.length)return 'Nhập tên vị trí hợp lệ và không trùng.';
+ for(let k of drop){let n=s.jobs.filter(j=>j.r===k&&j.attendance).length;if(n)return s.roles[k]+' đã có '+n+' ca chấm công, không bỏ được.';let m=s.p.filter(p=>p.r===k).map(p=>p.n);if(m.length)return 'Đổi vị trí chính của '+m.join(', ')+' trước khi bỏ '+s.roles[k]+'.'}
+ names.forEach((n,k)=>{s.roles[k]=n});
+ for(let k of [...drop].sort((a,b)=>b-a)){
+  s.roles.splice(k,1);for(let t of s.shifts)t.count.splice(k,1);
+  s.jobs=s.jobs.filter(j=>j.r!==k);for(let j of s.jobs)if(j.r>k)j.r--;
+  for(let p of s.p){p.skills=(p.skills||[]).filter(r=>r!==k).map(r=>r>k?r-1:r);if(p.r>k)p.r--}
+  for(let [m,r] of Object.entries(s.payMonths||{})){let o={};for(let [x,v] of Object.entries(r)){if(/^\d+$/.test(x)){let i=+x;if(i!==k)o[i>k?i-1:i]=v}else o[x]=v}s.payMonths[m]=o}
+ }
+ if(s===S)roles=S.roles;
+ return ''
+}
+function roleForm(){
+ modal('<h2>Vị trí làm việc</h2><p>Đổi tên vị trí cho đúng quán. Bỏ một vị trí thì các ca của vị trí đó bị xóa và lịch xếp lại; không bỏ được vị trí đang là vị trí chính của nhân viên.</p>'+indices().map(k=>input('roleN'+k,'Vị trí '+(k+1),roles[k],'text','required maxlength="48"')+ck('roleDel'+k,'Bỏ vị trí này',false)).join(''),()=>{
+  let drop=indices().filter(k=>on('roleDel'+k)),err=applyRoles(S,indices().map(k=>val('roleN'+k)),drop);if(err){say(err);return false}queueSolve()
  })
 }
 function shiftForm(id){
@@ -1002,9 +1023,12 @@ function shopId(n){let base=n.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/�
 function saveShops(list){return gsDb.doc('quan/ds').set({list,at:Date.now()})}
 function addShop(){
  if(staff||!cloud.sheet||!gs.owner)return;
- modal('<h2>Thêm quán</h2><p>Quán mới chép khung ca, vị trí và cấu hình của <b>'+esc(shopName())+'</b>, chưa có nhân viên. Mã quản lý dùng chung; nhân viên, đơn OFF và mã PIN của từng quán tách riêng.</p><label>Tên quán<input id="shopNameIn" maxlength="40" required></label>',()=>{
+ modal('<h2>Thêm quán</h2><p>Quán mới chép khung ca, vị trí và cấu hình của <b>'+esc(shopName())+'</b>, chưa có nhân viên. Mã quản lý dùng chung; nhân viên, đơn OFF và mã PIN của từng quán tách riêng.</p><label>Tên quán<input id="shopNameIn" maxlength="40" required></label>'+input('shopRolesIn','Vị trí làm việc (cách nhau dấu phẩy)',roles.join(', '),'text','required maxlength="200"')+'<small>Ví dụ quán cà phê: Phục vụ, Pha chế. Khung ca mới có vị trí mới cần 1 người; sửa lại ở “Khung ca và nhu cầu”.</small>',()=>{
   let n=String(val('shopNameIn')||'').trim().slice(0,40);if(!n){say('Nhập tên quán.');return false}
-  let id=shopId(n),seed=blankShop(S,n),list=[...shopList().map(x=>x.id===SHOP&&S.shopName?{...x,n:S.shopName}:x),{id,n}];
+  let rl=String(val('shopRolesIn')??'').split(',').map(x=>x.trim()).filter(Boolean);if(!rl.length)rl=[...roles];
+  if(!rl.every(roleSafe)||new Set(rl.map(x=>x.toLocaleLowerCase('vi'))).size!==rl.length){say('Nhập tên vị trí hợp lệ và không trùng.');return false}
+  let id=shopId(n),seed=blankShop(S,n),at=x=>roles.findIndex(r=>r.toLocaleLowerCase('vi')===x.toLocaleLowerCase('vi'));
+  seed.shifts.forEach(t=>{t.count=rl.map(x=>at(x)>=0?t.count[at(x)]:1)});seed.roles=rl;let list=[...shopList().map(x=>x.id===SHOP&&S.shopName?{...x,n:S.shopName}:x),{id,n}];
   saveShops(list).then(()=>{shops=list;addLog('tay','Thêm quán '+n);try{localStorage.setItem('tasting.offline.v5@'+id,JSON.stringify(seed))}catch{}pickShop(id)}).catch(e=>say('Chưa thêm được quán: '+(e?.message||e)))
  },'Thêm quán')
 }
